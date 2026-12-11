@@ -1,0 +1,114 @@
+/* ============================================================================
+   TostyArandas — Hoja de Estilos de Tema Personalizable (src/styles/theme.css)
+   ============================================================================
+   Guía rápida para ajustes de diseño con la cliente (Jovana):
+   Modifica cualquier variable en :root para cambiar colores, tipografía,
+   bordes, sombras, degradados o espaciados en toda la aplicación sin tocar
+   los componentes de React.
+
+   Inspiración visual: estilo enérgico y apetitoso tipo Barcel Chips Sal,
+   con paleta cálida amarilla y naranja sobre superficies claras.
+   ============================================================================ */
+
+:root {
+  /* --------------------------------------------------------------------------
+     1. PALETA DE COLORES DE MARCA (TostyArandas)
+     -------------------------------------------------------------------------- */
+  --color-primary-yellow: #FFC700;
+  --color-secondary-yellow: #FBB03B;
+  --color-primary-orange: #FF6B00;
+  --color-accent-orange: #E84E0F;
+
+  /* Superficies y fondos */
+  --color-bg-light: #FFFDF7;
+  --color-bg-warm: #FFF6E0;
+  --color-bg-surface: #FFFFFF;
+  --color-bg-dark: #1E1915;
+  --color-bg-dark-elevated: #2A231E;
+
+  /* Texto */
+  --color-text-main: #1E1E1E;
+  --color-text-muted: #5A524C;
+  --color-text-light: #FFFDF7;
+  --color-text-on-yellow: #1E1915;
+
+  /* Estados y botones especiales */
+  --color-whatsapp: #25D366;
+  --color-whatsapp-dark: #1CA851;
+  --color-success: #16A34A;
+  --color-danger: #DC2626;
+  --color-border: #EFE5D1;
+  --color-border-strong: #DFCEAF;
+
+  /* --------------------------------------------------------------------------
+     2. DEGRADADOS Y ACENTOS DINÁMICOS
+     -------------------------------------------------------------------------- */
+  --gradient-hero: linear-gradient(
+    135deg,
+    var(--color-primary-yellow) 0%,
+    var(--color-secondary-yellow) 45%,
+    var(--color-primary-orange) 100%
+  );
+  --gradient-cta: linear-gradient(
+    135deg,
+    var(--color-primary-orange) 0%,
+    var(--color-accent-orange) 100%
+  );
+  --gradient-badge: linear-gradient(
+    90deg,
+    var(--color-accent-orange) 0%,
+    var(--color-primary-orange) 100%
+  );
+  --gradient-warm-card: linear-gradient(
+    180deg,
+    #FFFFFF 0%,
+    #FFF8E8 100%
+  );
+
+  /* --------------------------------------------------------------------------
+     3. TIPOGRAFÍA
+     -------------------------------------------------------------------------- */
+  --font-display: 'Fredoka', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.35rem;
+  --text-2xl: clamp(1.6rem, 2.8vw, 2.25rem);
+  --text-3xl: clamp(2rem, 4vw, 3rem);
+  --text-hero: clamp(2.4rem, 5.4vw, 4.25rem);
+
+  /* --------------------------------------------------------------------------
+     4. RADIOS DE BORDE (Border Radius)
+     -------------------------------------------------------------------------- */
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-xl: 32px;
+  --radius-pill: 9999px;
+
+  /* --------------------------------------------------------------------------
+     5. SOMBRAS (Elevación tipo tarjeta flotante)
+     -------------------------------------------------------------------------- */
+  --shadow-sm: 0 4px 12px rgba(30, 25, 21, 0.06);
+  --shadow-md: 0 12px 28px rgba(232, 78, 15, 0.12), 0 4px 10px rgba(30, 25, 21, 0.05);
+  --shadow-lg: 0 22px 46px rgba(232, 78, 15, 0.18), 0 8px 18px rgba(30, 25, 21, 0.08);
+  --shadow-snack-float: 0 24px 48px rgba(30, 25, 21, 0.22);
+  --shadow-button: 0 8px 20px rgba(255, 107, 0, 0.28);
+
+  /* --------------------------------------------------------------------------
+     6. ESPACIADOS Y CONTENEDORES
+     -------------------------------------------------------------------------- */
+  --container-max: 1200px;
+  --section-padding-y: clamp(3.5rem, 6vw, 5.5rem);
+  --navbar-height: 76px;
+
+  /* --------------------------------------------------------------------------
+     7. TRANSICIONES Y MICRO-INTERACCIONES
+     -------------------------------------------------------------------------- */
+  --ease-snappy: cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-fast: 180ms var(--ease-snappy);
+  --transition-base: 260ms var(--ease-snappy);
+}

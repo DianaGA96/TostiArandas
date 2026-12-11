@@ -1,0 +1,23 @@
+rules_version = '2';
+
+// ============================================================================
+// Reglas de Seguridad de Firebase Storage — TostyArandas (Opcional)
+// ============================================================================
+// - Lectura pública para mostrar fotos de productos en el catálogo.
+// - Subida/eliminación solo para el administrador autenticado (máx. 5 MB, solo imágenes).
+// ============================================================================
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /products/{fileName} {
+      allow read: if true;
+      allow write: if request.auth != null
+                   && request.resource.size < 5 * 1024 * 1024
+                   && request.resource.contentType.matches('image/.*');
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

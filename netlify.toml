@@ -1,0 +1,9 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+# Redirección SPA para que rutas como /admin funcionen al recargar en Netlify
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
