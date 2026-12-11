@@ -1,12 +1,78 @@
-import React from 'react';
-import { MapPin, Calendar, Clock, MessageCircle, Truck } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { MapPin, MessageCircle, Truck } from 'lucide-react';
+import CoverageMap25D from './CoverageMap25D';
+import {
+  COMPILED_MUNICIPALITIES,
+  COMPILED_LOCALITY_PINS,
+} from '../data/compiledStatesMap';
 
-export default function CoverageSection({ routes, settings, onVerifyCoverage }) {
+function normalizeName(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+export default function CoverageSection({
+  routes,
+  coverageList,
+  settings,
+  onVerifyCoverage,
+}) {
+  // Selección compartida entre el mapa 2.5D, el carrusel horizontal y las tarjetas de cobertura
+  const [selectedTarget, setSelectedTarget] = useState({
+    muniId: 'jal-tepatitlan-de-morelos',
+    pinId: null,
+  });
+
+  // Lookup acento-insensible para conectar chips de tarjetas -> rebanadas/pines del mapa 2.5D
+  const locationLookup = useMemo(() => {
+    const map = new Map();
+    COMPILED_MUNICIPALITIES.forEach((m) => {
+      map.set(normalizeName(m.name), { muniId: m.id, pinId: null });
+    });
+    COMPILED_LOCALITY_PINS.forEach((p) => {
+      map.set(normalizeName(p.name), {
+        muniId: p.parentMunicipalityId,
+        pinId: p.id,
+      });
+    });
+    return map;
+  }, []);
+
+  const activeNameNormalized = useMemo(() => {
+    if (selectedTarget.pinId) {
+      const pin = COMPILED_LOCALITY_PINS.find((p) => p.id === selectedTarget.pinId);
+      if (pin) return normalizeName(pin.name);
+    }
+    const muni = COMPILED_MUNICIPALITIES.find((m) => m.id === selectedTarget.muniId);
+    return muni ? normalizeName(muni.name) : '';
+  }, [selectedTarget]);
+
+  const handleRouteLocalityClick = (localityName) => {
+    const target = locationLookup.get(normalizeName(localityName));
+    if (target) {
+      setSelectedTarget({ ...target });
+      // En móvil desplazamos suavemente hacia el mapa si el usuario tocó una tarjeta abajo
+      if (typeof window !== 'undefined' && window.innerWidth < 1040) {
+        const mapEl = document.getElementById('cobertura-mapa-25d');
+        mapEl?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    } else {
+      onVerifyCoverage(localityName);
+    }
+  };
+
   const quickCoverageWa = () => {
     const number = settings.whatsappNumber || '523481046705';
     const text =
       '¡Hola TostyArandas! Quiero verificar cobertura de entrega a mi domicilio / salón de fiestas o ranchería. ¿Me pueden apoyar?';
-    window.open(`https://wa.me/${number}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+    window.open(
+      `https://wa.me/${number}?text=${encodeURIComponent(text)}`,
+      '_blank',
+      'noopener,noreferrer'
+    );
   };
 
   return (
@@ -15,246 +81,89 @@ export default function CoverageSection({ routes, settings, onVerifyCoverage }) 
         <div className="section-header">
           <span className="section-eyebrow">
             <Truck size={14} />
-            Cobertura y Rutas de Entrega
+            Cobertura Regional
           </span>
-          <h2 className="section-title">Llegamos a Arandas, Tepatitlán y rancherías cercanas</h2>
+          <h2 className="section-title">
+            Llegamos a Jalisco, Guanajuato y Michoacán
+          </h2>
           <p className="section-subtitle">
-            Contamos con rutas activas semanales y entregas especiales programadas directo en tu
-            evento, salón o comunidad rural de Los Altos de Jalisco.
+            Entregamos en municipios, delegaciones y rancherías de <strong>Jalisco</strong>,{' '}
+            <strong>Guanajuato</strong> y <strong>Michoacán</strong>. Toca cualquier lugar para
+            resaltarlo en el mapa y cotizar tu pedido.
           </p>
         </div>
 
         <div className="coverage-layout">
-          {/* Mapa ilustrado interactivo de Los Altos de Jalisco */}
-          <div className="coverage-map-card">
-            <h3 className="coverage-map-title">Mapa de Cobertura — Los Altos de Jalisco</h3>
-            <p className="coverage-map-sub">
-              Centro de producción y despacho en <strong>Arandas</strong> con cobertura regional.
-            </p>
-
-            <div className="coverage-svg-wrap">
-              <svg
-                viewBox="0 0 520 340"
-                width="100%"
-                role="img"
-                aria-label="Mapa ilustrado de rutas de entrega TostyArandas en Arandas, Tepatitlán y rancherías"
-              >
-                <defs>
-                  <radialGradient id="arandasPulse" cx="50%" cy="50%" r="50%">
-                    <stop offset="0%" stopColor="#FF6B00" stopOpacity="0.32" />
-                    <stop offset="100%" stopColor="#FFC700" stopOpacity="0" />
-                  </radialGradient>
-                </defs>
-
-                {/* Fondo sutil topográfico */}
-                <rect x="0" y="0" width="520" height="340" rx="18" fill="#FFF9EA" />
-                <path
-                  d="M20,275 Q140,225 255,260 T500,220"
-                  fill="none"
-                  stroke="#F4DFB0"
-                  strokeWidth="2"
-                />
-                <path
-                  d="M15,110 Q160,150 300,90 T505,120"
-                  fill="none"
-                  stroke="#F4DFB0"
-                  strokeWidth="2"
-                />
-
-                {/* Radio de alcance desde Arandas */}
-                <circle cx="290" cy="180" r="128" fill="url(#arandasPulse)" />
-                <circle
-                  cx="290"
-                  cy="180"
-                  r="118"
-                  fill="none"
-                  stroke="#FF6B00"
-                  strokeOpacity="0.28"
-                  strokeWidth="2"
-                  strokeDasharray="6 6"
-                />
-
-                {/* Rutas conectando Arandas -> Tepa y rancherías */}
-                <path
-                  d="M290,180 Q210,168 118,148"
-                  fill="none"
-                  stroke="#E84E0F"
-                  strokeWidth="4"
-                  strokeLinecap="round"
-                  strokeDasharray="8 6"
-                />
-                <path
-                  d="M290,180 Q240,120 205,78"
-                  fill="none"
-                  stroke="#FF6B00"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  strokeDasharray="6 6"
-                />
-                <path
-                  d="M290,180 Q365,130 412,92"
-                  fill="none"
-                  stroke="#FF6B00"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  strokeDasharray="6 6"
-                />
-                <path
-                  d="M290,180 Q355,235 404,262"
-                  fill="none"
-                  stroke="#FBB03B"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  strokeDasharray="6 6"
-                />
-                <path
-                  d="M290,180 Q225,240 162,268"
-                  fill="none"
-                  stroke="#FBB03B"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  strokeDasharray="6 6"
-                />
-
-                {/* Nodo: Tepatitlán (Tepa) */}
-                <g transform="translate(118, 148)">
-                  <circle r="13" fill="#FFC700" stroke="#1E1915" strokeWidth="3" />
-                  <circle r="5" fill="#E84E0F" />
-                  <rect x="-56" y="-44" width="112" height="24" rx="12" fill="#1E1915" />
-                  <text
-                    x="0"
-                    y="-28"
-                    textAnchor="middle"
-                    fill="#FFC700"
-                    fontSize="11.5"
-                    fontWeight="800"
-                  >
-                    Tepatitlán (Tepa)
-                  </text>
-                </g>
-
-                {/* Nodo: San Ignacio Cerro Gordo */}
-                <g transform="translate(205, 78)">
-                  <circle r="8.5" fill="#FF6B00" stroke="#fff" strokeWidth="2.5" />
-                  <text
-                    x="0"
-                    y="-15"
-                    textAnchor="middle"
-                    fill="#1E1915"
-                    fontSize="10.5"
-                    fontWeight="700"
-                  >
-                    San Ignacio C. G.
-                  </text>
-                </g>
-
-                {/* Nodo: Santa María del Valle */}
-                <g transform="translate(412, 92)">
-                  <circle r="8.5" fill="#FF6B00" stroke="#fff" strokeWidth="2.5" />
-                  <text
-                    x="0"
-                    y="-15"
-                    textAnchor="middle"
-                    fill="#1E1915"
-                    fontSize="10.5"
-                    fontWeight="700"
-                  >
-                    Santa María del Valle
-                  </text>
-                </g>
-
-                {/* Nodo: Santiaguito */}
-                <g transform="translate(404, 262)">
-                  <circle r="8.5" fill="#FBB03B" stroke="#1E1915" strokeWidth="2" />
-                  <text
-                    x="0"
-                    y="23"
-                    textAnchor="middle"
-                    fill="#1E1915"
-                    fontSize="10.5"
-                    fontWeight="700"
-                  >
-                    Santiaguito y Ranchos
-                  </text>
-                </g>
-
-                {/* Nodo: El Nacimiento / Rancherías */}
-                <g transform="translate(162, 268)">
-                  <circle r="8.5" fill="#FBB03B" stroke="#1E1915" strokeWidth="2" />
-                  <text
-                    x="0"
-                    y="23"
-                    textAnchor="middle"
-                    fill="#1E1915"
-                    fontSize="10.5"
-                    fontWeight="700"
-                  >
-                    El Nacimiento y Zona Rural
-                  </text>
-                </g>
-
-                {/* Nodo Principal: ARANDAS */}
-                <g transform="translate(290, 180)">
-                  <circle r="18" fill="#E84E0F" stroke="#fff" strokeWidth="4" />
-                  <circle r="7" fill="#FFC700" />
-                  <rect x="-52" y="24" width="104" height="26" rx="13" fill="#E84E0F" />
-                  <text
-                    x="0"
-                    y="41"
-                    textAnchor="middle"
-                    fill="#FFFDF7"
-                    fontSize="12.5"
-                    fontWeight="800"
-                  >
-                    ARANDAS (Base)
-                  </text>
-                </g>
-              </svg>
-            </div>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem' }}>
-              <button type="button" className="btn btn-whatsapp btn-sm" onClick={quickCoverageWa}>
-                <MessageCircle size={16} />
-                <span>Verificar mi comunidad por WhatsApp</span>
-              </button>
-              <button
-                type="button"
-                className="btn btn-call btn-sm"
-                onClick={() => onVerifyCoverage()}
-              >
-                <MapPin size={16} />
-                <span>Programar entrega</span>
-              </button>
-            </div>
+          {/* Mapa interactivo 2.5D con filtro de estados, carrusel sincronizado y tarjeta de detalle */}
+          <div id="cobertura-mapa-25d">
+            <CoverageMap25D
+              coverageList={coverageList}
+              selectedTarget={selectedTarget}
+              onSelectTarget={setSelectedTarget}
+              onQuoteLocation={(loc) => onVerifyCoverage(loc)}
+            />
           </div>
 
-          {/* Tarjetas dinámicas de rutas */}
+          {/* Tarjetas limpias de cobertura: SOLO municipios y localidades/rancherías (sin días ni horarios) */}
           <div className="routes-grid">
-            {routes.map((route) => (
-              <article key={route.id} className="route-card">
-                <div className="route-card-top">
-                  <h3 className="route-zone">{route.zone}</h3>
-                  <span className="route-status">{route.status || 'Ruta Activa'}</span>
-                </div>
+            {routes.map((route) => {
+              const localitiesList = Array.isArray(route.localities)
+                ? route.localities
+                : typeof route.localities === 'string'
+                  ? route.localities
+                      .split(',')
+                      .map((s) => s.trim())
+                      .filter(Boolean)
+                  : [];
 
-                <div className="route-details">
-                  <span>
-                    <MapPin size={15} color="var(--color-primary-orange)" />
-                    {route.municipality}
-                  </span>
-                  <span>
-                    <Calendar size={15} color="var(--color-primary-orange)" />
-                    {route.days}
-                  </span>
-                  <span>
-                    <Clock size={15} color="var(--color-primary-orange)" />
-                    {route.schedule}
-                  </span>
-                </div>
+              return (
+                <article key={route.id} className="route-card">
+                  <div className="route-card-top">
+                    <h3 className="route-zone">{route.zone}</h3>
+                    <span className="route-status">{route.state || 'Jalisco'}</span>
+                  </div>
 
-                <p className="route-notes">{route.notes}</p>
-              </article>
-            ))}
+                  {localitiesList.length > 0 && (
+                    <div className="route-locality-chips">
+                      {localitiesList.map((loc) => {
+                        const isActive = normalizeName(loc) === activeNameNormalized;
+                        return (
+                          <button
+                            key={loc}
+                            type="button"
+                            className={`route-locality-btn ${isActive ? 'active' : ''}`}
+                            onClick={() => handleRouteLocalityClick(loc)}
+                          >
+                            <MapPin size={12} />
+                            <span>{loc}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+
+            <div
+              className="route-card"
+              style={{
+                background: 'linear-gradient(135deg, #FFF8E6 0%, #FFEBC6 100%)',
+                borderColor: 'rgba(255, 107, 0, 0.35)',
+              }}
+            >
+              <h3 className="route-zone" style={{ marginBottom: '0.35rem' }}>
+                ¿Tu salón o ranchería no aparece aquí?
+              </h3>
+              <p className="route-notes" style={{ marginBottom: '0.9rem' }}>
+                Escríbenos por WhatsApp al <strong>{settings.phoneDisplay || '348 104 6705'}</strong>{' '}
+                para confirmar envío a comunidades cercanas en Jalisco, Guanajuato o Michoacán.
+              </p>
+              <button type="button" className="btn btn-whatsapp btn-sm" onClick={quickCoverageWa}>
+                <MessageCircle size={15} />
+                <span>Consultar mi localidad por WhatsApp</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>

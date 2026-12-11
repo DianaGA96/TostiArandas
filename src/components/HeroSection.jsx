@@ -72,7 +72,7 @@ export default function HeroSection({ settings, onOpenOrderModal }) {
 
           <div className="hero-floating-tag top-right">
             <Flame size={18} color="#E84E0F" />
-            <span>Sabor crujiente tipo estudio</span>
+            <span>La botana más crujiente de los Altos de Jalisco</span>
           </div>
 
           <div className="hero-floating-tag bottom-left">

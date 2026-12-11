@@ -30,13 +30,14 @@ export default function OrderBuilderModal({
   initialProduct = null,
   initialOrderType = 'Menudeo',
   initialEventPackage = 'Ninguno',
+  initialLocation = '',
 }) {
   const [orderType, setOrderType] = useState(initialOrderType);
   const [eventPackage, setEventPackage] = useState(initialEventPackage);
   const [selectedItems, setSelectedItems] = useState([]);
   const [productToAdd, setProductToAdd] = useState('');
   const [customerName, setCustomerName] = useState('');
-  const [location, setLocation] = useState('');
+  const [location, setLocation] = useState(initialLocation);
   const [deliveryDate, setDeliveryDate] = useState('');
   const [deliveryTime, setDeliveryTime] = useState('');
   const [notes, setNotes] = useState('');
@@ -47,6 +48,9 @@ export default function OrderBuilderModal({
     setValidationError('');
     setOrderType(initialOrderType || 'Menudeo');
     setEventPackage(initialEventPackage || 'Ninguno');
+    if (initialLocation) {
+      setLocation(initialLocation);
+    }
 
     if (initialProduct) {
       setSelectedItems([{ product: initialProduct, qty: 1 }]);
@@ -60,7 +64,7 @@ export default function OrderBuilderModal({
     if (products.length > 0) {
       setProductToAdd(products[0].id);
     }
-  }, [isOpen, initialProduct, initialOrderType, initialEventPackage, products]);
+  }, [isOpen, initialProduct, initialOrderType, initialEventPackage, initialLocation, products]);
 
   // Cerrar con tecla Escape
   useEffect(() => {

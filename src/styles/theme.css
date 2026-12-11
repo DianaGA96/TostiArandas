@@ -111,4 +111,27 @@
   --ease-snappy: cubic-bezier(0.22, 1, 0.36, 1);
   --transition-fast: 180ms var(--ease-snappy);
   --transition-base: 260ms var(--ease-snappy);
+
+  /* --------------------------------------------------------------------------
+     8. MAPA INTERACTIVO 2.5D "CAKE-SLICE" (Jalisco, Guanajuato y Michoacán)
+     -------------------------------------------------------------------------- */
+  --map-canvas-bg: radial-gradient(circle at 50% 35%, #FFFDF8 0%, #FFF4DF 100%);
+  --map-state-fill: #FFD8A8;
+  --map-state-fill-deep: #FFCC8F;
+  --map-state-rim: #FFF2DC;
+  --map-state-stroke: #DF893C;
+  --map-extrusion-top: #E0782B;
+  --map-extrusion-mid: #C85A17;
+  --map-extrusion-bottom: #9E3F0C;
+  --map-covered-fill: #FF8C24;
+  --map-covered-fill-hover: #FF6B00;
+  --map-covered-stroke: #D94E00;
+  --map-uncovered-fill: rgba(255, 216, 168, 0.5);
+  --map-uncovered-stroke: rgba(200, 90, 23, 0.32);
+  --map-slice-cavity: rgba(168, 66, 12, 0.38);
+  --map-slice-shadow: drop-shadow(0 14px 14px rgba(180, 65, 0, 0.35));
+  --map-pin-fill: #FFFDF7;
+  --map-pin-stroke: #B83600;
+  --map-carousel-bg: #FFF9EE;
+  --map-carousel-chip-active: linear-gradient(135deg, #FF7A14 0%, #E84E0F 100%);
 }

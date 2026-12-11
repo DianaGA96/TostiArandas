@@ -12,6 +12,8 @@ import {
   getVenues,
   getRoutes,
   getSettings,
+  getCoverageMunicipalities,
+  buildDefaultCoverageMap,
 } from '../services/firestoreService';
 import {
   MOCK_PRODUCTS,
@@ -24,6 +26,7 @@ export default function HomePage({ onNavigateAdmin }) {
   const [products, setProducts] = useState(MOCK_PRODUCTS);
   const [venues, setVenues] = useState(MOCK_VENUES);
   const [routes, setRoutes] = useState(MOCK_ROUTES);
+  const [coverageList, setCoverageList] = useState(() => buildDefaultCoverageMap());
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
 
   const [orderModal, setOrderModal] = useState({
@@ -31,21 +34,30 @@ export default function HomePage({ onNavigateAdmin }) {
     product: null,
     orderType: 'Menudeo',
     eventPackage: 'Ninguno',
+    location: '',
   });
 
   useEffect(() => {
     let mounted = true;
     async function loadStorefrontData() {
-      const [loadedProducts, loadedVenues, loadedRoutes, loadedSettings] = await Promise.all([
+      const [
+        loadedProducts,
+        loadedVenues,
+        loadedRoutes,
+        loadedCoverage,
+        loadedSettings,
+      ] = await Promise.all([
         getProducts(),
         getVenues(),
         getRoutes(),
+        getCoverageMunicipalities(),
         getSettings(),
       ]);
       if (!mounted) return;
       setProducts(loadedProducts);
       setVenues(loadedVenues);
       setRoutes(loadedRoutes);
+      setCoverageList(loadedCoverage);
       setSettings(loadedSettings);
     }
     loadStorefrontData();
@@ -58,12 +70,14 @@ export default function HomePage({ onNavigateAdmin }) {
     product = null,
     orderType = 'Menudeo',
     eventPackage = 'Ninguno',
+    location = '',
   } = {}) => {
     setOrderModal({
       open: true,
       product,
       orderType,
       eventPackage,
+      location,
     });
   };
 
@@ -100,10 +114,12 @@ export default function HomePage({ onNavigateAdmin }) {
 
         <CoverageSection
           routes={routes}
+          coverageList={coverageList}
           settings={settings}
-          onVerifyCoverage={() =>
+          onVerifyCoverage={(selectedLocation = '') =>
             openOrderModal({
               orderType: 'Mayoreo / Evento',
+              location: selectedLocation,
             })
           }
         />
@@ -133,6 +149,7 @@ export default function HomePage({ onNavigateAdmin }) {
         initialProduct={orderModal.product}
         initialOrderType={orderModal.orderType}
         initialEventPackage={orderModal.eventPackage}
+        initialLocation={orderModal.location}
       />
     </div>
   );

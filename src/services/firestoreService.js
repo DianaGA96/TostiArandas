@@ -16,13 +16,28 @@ import {
   MOCK_ROUTES,
   DEFAULT_SETTINGS,
 } from '../data/mockSeedData';
+import { COMPILED_MUNICIPALITIES } from '../data/compiledStatesMap';
 
 const STORAGE_KEYS = {
   products: 'tostyarandas_local_products_v1',
   venues: 'tostyarandas_local_venues_v1',
-  routes: 'tostyarandas_local_routes_v1',
+  routes: 'tostyarandas_local_routes_v2',
+  coverage: 'tostyarandas_local_coverage_v1',
   settings: 'tostyarandas_local_settings_v1',
 };
+
+export function buildDefaultCoverageMap() {
+  return COMPILED_MUNICIPALITIES.map((m) => ({
+    id: m.id,
+    stateId: m.stateId,
+    stateName: m.stateName,
+    name: m.name,
+    isHub: Boolean(m.isHub),
+    covered: true,
+    localities: [...(m.localities || [])],
+    notes: m.defaultNotes || '',
+  }));
+}
 
 function readLocal(key, fallback) {
   try {
@@ -260,13 +275,19 @@ export async function getAdminRoutes() {
 }
 
 export async function saveRoute(route, existingId = null) {
+  const normalizedLocalities = Array.isArray(route.localities)
+    ? route.localities.map((s) => String(s).trim()).filter(Boolean)
+    : typeof route.localities === 'string'
+      ? route.localities
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
+
   const payload = {
+    state: String(route.state || 'Jalisco').trim(),
     zone: String(route.zone || '').trim(),
-    municipality: String(route.municipality || '').trim(),
-    days: String(route.days || '').trim(),
-    schedule: String(route.schedule || '').trim(),
-    notes: String(route.notes || '').trim(),
-    status: String(route.status || 'Ruta Activa').trim(),
+    localities: normalizedLocalities,
   };
 
   if (isFirebaseConfigured && db) {
@@ -374,4 +395,96 @@ export async function seedVenuesAndRoutes() {
   writeLocal(STORAGE_KEYS.venues, MOCK_VENUES);
   writeLocal(STORAGE_KEYS.routes, MOCK_ROUTES);
   return true;
+}
+
+// =============================================================================
+// COBERTURA 3 ESTADOS (JALISCO, GUANAJUATO Y MICHOACÁN) — Colección `coverage`
+// =============================================================================
+function mergeWithCompiledDefaults(overridesById) {
+  return buildDefaultCoverageMap().map((base) => {
+    const override = overridesById.get(base.id);
+    if (!override) return base;
+    return {
+      ...base,
+      covered: override.covered !== undefined ? Boolean(override.covered) : base.covered,
+      notes: override.notes !== undefined ? String(override.notes) : base.notes,
+      localities: Array.isArray(override.localities) ? override.localities : base.localities,
+    };
+  });
+}
+
+export async function getCoverageMunicipalities() {
+  if (isFirebaseConfigured && db) {
+    try {
+      const snap = await getDocs(collection(db, 'coverage'));
+      const overrides = new Map();
+      snap.docs.forEach((d) => overrides.set(d.id, d.data()));
+      return mergeWithCompiledDefaults(overrides);
+    } catch (error) {
+      console.warn('[TostyArandas] Error leyendo coverage de Firestore, usando respaldo:', error);
+      return buildDefaultCoverageMap();
+    }
+  }
+
+  const localSaved = readLocal(STORAGE_KEYS.coverage, null);
+  if (!Array.isArray(localSaved)) return buildDefaultCoverageMap();
+  const overrides = new Map(localSaved.map((item) => [item.id, item]));
+  return mergeWithCompiledDefaults(overrides);
+}
+
+export async function saveCoverageMunicipality(municipalityId, updates) {
+  const defaults = buildDefaultCoverageMap().find((m) => m.id === municipalityId);
+  if (!defaults) {
+    throw new Error('Municipio no encontrado.');
+  }
+
+  const normalizedLocalities = Array.isArray(updates.localities)
+    ? updates.localities.map((s) => String(s).trim()).filter(Boolean)
+    : typeof updates.localities === 'string'
+      ? updates.localities
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : defaults.localities;
+
+  const payload = {
+    id: municipalityId,
+    stateId: defaults.stateId,
+    stateName: defaults.stateName,
+    name: defaults.name,
+    isHub: defaults.isHub,
+    covered: updates.covered !== undefined ? Boolean(updates.covered) : defaults.covered,
+    notes: updates.notes !== undefined ? String(updates.notes).trim() : defaults.notes,
+    localities: normalizedLocalities,
+  };
+
+  if (isFirebaseConfigured && db) {
+    await setDoc(
+      doc(db, 'coverage', municipalityId),
+      { ...payload, updatedAt: serverTimestamp() },
+      { merge: true }
+    );
+    return payload;
+  }
+
+  const current = await getCoverageMunicipalities();
+  const next = current.map((item) => (item.id === municipalityId ? { ...item, ...payload } : item));
+  writeLocal(STORAGE_KEYS.coverage, next);
+  return payload;
+}
+
+export async function seedCoverageCollection() {
+  const defaults = buildDefaultCoverageMap();
+  if (isFirebaseConfigured && db) {
+    for (const item of defaults) {
+      await setDoc(
+        doc(db, 'coverage', item.id),
+        { ...item, updatedAt: serverTimestamp() },
+        { merge: true }
+      );
+    }
+    return defaults.length;
+  }
+  writeLocal(STORAGE_KEYS.coverage, defaults);
+  return defaults.length;
 }

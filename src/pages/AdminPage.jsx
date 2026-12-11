@@ -37,6 +37,9 @@ import {
   getSettings,
   saveSettings,
   seedVenuesAndRoutes,
+  getCoverageMunicipalities,
+  saveCoverageMunicipality,
+  seedCoverageCollection,
 } from '../services/firestoreService';
 import { ADMIN_CATEGORIES, DEFAULT_SETTINGS } from '../data/mockSeedData';
 
@@ -61,12 +64,9 @@ const EMPTY_VENUE = {
 };
 
 const EMPTY_ROUTE = {
+  state: 'Jalisco',
   zone: '',
-  municipality: '',
-  days: '',
-  schedule: '',
-  status: 'Ruta Activa',
-  notes: '',
+  localities: '',
 };
 
 export default function AdminPage({ onNavigateHome }) {
@@ -87,6 +87,10 @@ export default function AdminPage({ onNavigateHome }) {
   const [products, setProducts] = useState([]);
   const [venues, setVenues] = useState([]);
   const [routes, setRoutes] = useState([]);
+  const [coverageList, setCoverageList] = useState([]);
+  const [coverageStateFilter, setCoverageStateFilter] = useState('todos');
+  const [editingCoverageId, setEditingCoverageId] = useState(null);
+  const [coverageDraft, setCoverageDraft] = useState({ notes: '', localitiesText: '' });
   const [settingsForm, setSettingsForm] = useState(DEFAULT_SETTINGS);
 
   // Formularios
@@ -143,15 +147,17 @@ export default function AdminPage({ onNavigateHome }) {
 
   const loadAllAdminData = useCallback(async () => {
     try {
-      const [prods, vens, rts, sets] = await Promise.all([
+      const [prods, vens, rts, covs, sets] = await Promise.all([
         getAdminProducts(),
         getAdminVenues(),
         getAdminRoutes(),
+        getCoverageMunicipalities(),
         getSettings(),
       ]);
       setProducts(prods);
       setVenues(vens);
       setRoutes(rts);
+      setCoverageList(covs);
       setSettingsForm(sets);
     } catch (err) {
       showToast('error', `Error al cargar datos: ${err.message}`);
@@ -337,6 +343,55 @@ export default function AdminPage({ onNavigateHome }) {
       showToast('success', 'Salones y rutas de ejemplo cargados.');
     } catch (err) {
       showToast('error', `Error al cargar datos de ejemplo: ${err.message}`);
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  // ---------------- COBERTURA 3 ESTADOS (MAPA 2.5D) ----------------
+  const handleToggleCoverage = async (item) => {
+    try {
+      await saveCoverageMunicipality(item.id, {
+        covered: !item.covered,
+        notes: item.notes,
+        localities: item.localities,
+      });
+      await loadAllAdminData();
+      showToast(
+        'success',
+        `${item.name} ahora está ${!item.covered ? 'activo' : 'pausado'} en el mapa 2.5D.`
+      );
+    } catch (err) {
+      showToast('error', `Error al actualizar municipio: ${err.message}`);
+    }
+  };
+
+  const handleSaveCoverageNotes = async (item) => {
+    setBusyAction(true);
+    try {
+      await saveCoverageMunicipality(item.id, {
+        covered: item.covered,
+        notes: coverageDraft.notes,
+        localities: coverageDraft.localitiesText,
+      });
+      setEditingCoverageId(null);
+      await loadAllAdminData();
+      showToast('success', `Notas y localidades de ${item.name} actualizadas.`);
+    } catch (err) {
+      showToast('error', `Error al guardar notas: ${err.message}`);
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const handleSeedCoverage = async () => {
+    setBusyAction(true);
+    try {
+      const total = await seedCoverageCollection();
+      await loadAllAdminData();
+      showToast('success', `Se sincronizaron ${total} municipios de Jalisco, Guanajuato y Michoacán.`);
+    } catch (err) {
+      showToast('error', `Error al restaurar cobertura: ${err.message}`);
     } finally {
       setBusyAction(false);
     }
@@ -996,85 +1051,238 @@ export default function AdminPage({ onNavigateHome }) {
         {/* ===================== TAB: RUTAS Y COBERTURA ===================== */}
         {activeTab === 'rutas' && (
           <>
+            {/* Gestor del Mapa Interactivo 2.5D (Jalisco, Guanajuato y Michoacán) */}
             <div className="admin-card">
-              <h2 style={{ fontFamily: 'var(--font-display)', margin: '0 0 1rem' }}>
-                {editingRouteId ? 'Editar Ruta de Entrega' : 'Agregar Zona / Ruta de Entrega'}
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '1rem',
+                  marginBottom: '1rem',
+                }}
+              >
+                <div>
+                  <h2 style={{ fontFamily: 'var(--font-display)', margin: '0 0 0.2rem' }}>
+                    Cobertura por Municipio — Mapa 2.5D (3 Estados)
+                  </h2>
+                  <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--color-text-muted)' }}>
+                    Activa o pausa municipios y edita notas o rancherías visibles al pasar el cursor
+                    en el mapa de Jalisco, Guanajuato y Michoacán.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  className="btn btn-call btn-sm"
+                  disabled={busyAction}
+                  onClick={handleSeedCoverage}
+                >
+                  <Database size={15} />
+                  <span>Sincronizar Cobertura Base</span>
+                </button>
+              </div>
+
+              <div className="quick-chips" style={{ marginBottom: '1rem' }}>
+                {[
+                  { id: 'todos', label: `Todos (${coverageList.length})` },
+                  {
+                    id: 'jalisco',
+                    label: `Jalisco (${coverageList.filter((c) => c.stateId === 'jalisco').length})`,
+                  },
+                  {
+                    id: 'guanajuato',
+                    label: `Guanajuato (${coverageList.filter((c) => c.stateId === 'guanajuato').length})`,
+                  },
+                  {
+                    id: 'michoacan',
+                    label: `Michoacán (${coverageList.filter((c) => c.stateId === 'michoacan').length})`,
+                  },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    className={`quick-chip ${coverageStateFilter === tab.id ? 'active' : ''}`}
+                    onClick={() => setCoverageStateFilter(tab.id)}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="admin-list-table">
+                {coverageList
+                  .filter(
+                    (c) => coverageStateFilter === 'todos' || c.stateId === coverageStateFilter
+                  )
+                  .map((item) => {
+                    const isEditing = editingCoverageId === item.id;
+                    return (
+                      <div key={item.id} className="admin-row" style={{ alignItems: 'flex-start' }}>
+                        <div style={{ flex: '1 1 280px' }}>
+                          <div style={{ fontWeight: 800 }}>
+                            {item.name}{' '}
+                            <span
+                              style={{
+                                fontSize: '0.76rem',
+                                fontWeight: 800,
+                                color: 'var(--color-accent-orange)',
+                                marginLeft: '0.35rem',
+                              }}
+                            >
+                              · {item.stateName}
+                            </span>
+                          </div>
+                          {!isEditing ? (
+                            <>
+                              {item.localities?.length > 0 ? (
+                                <div className="quick-chips" style={{ marginTop: '0.35rem' }}>
+                                  {item.localities.map((loc) => (
+                                    <span
+                                      key={loc}
+                                      className="quick-chip"
+                                      style={{ fontSize: '0.72rem', cursor: 'default' }}
+                                    >
+                                      {loc}
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : (
+                                <div
+                                  style={{
+                                    fontSize: '0.8rem',
+                                    color: 'var(--color-text-muted)',
+                                    marginTop: '0.15rem',
+                                  }}
+                                >
+                                  Sin delegaciones o rancherías adicionales registradas
+                                </div>
+                              )}
+                            </>
+                          ) : (
+                            <div
+                              style={{
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: '0.55rem',
+                                marginTop: '0.5rem',
+                              }}
+                            >
+                              <input
+                                type="text"
+                                className="form-input"
+                                placeholder="Delegaciones / rancherías separadas por coma (ej. Capilla de Guadalupe, Pegueros)"
+                                value={coverageDraft.localitiesText}
+                                onChange={(e) =>
+                                  setCoverageDraft((prev) => ({
+                                    ...prev,
+                                    localitiesText: e.target.value,
+                                  }))
+                                }
+                              />
+                              <div style={{ display: 'flex', gap: '0.45rem' }}>
+                                <button
+                                  type="button"
+                                  className="btn btn-primary btn-sm"
+                                  disabled={busyAction}
+                                  onClick={() => handleSaveCoverageNotes(item)}
+                                >
+                                  <Save size={14} />
+                                  <span>Guardar</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-call btn-sm"
+                                  onClick={() => setEditingCoverageId(null)}
+                                >
+                                  Cancelar
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className={`btn btn-sm ${item.covered ? 'btn-whatsapp' : 'btn-call'}`}
+                            onClick={() => handleToggleCoverage(item)}
+                          >
+                            {item.covered ? <Eye size={14} /> : <EyeOff size={14} />}
+                            <span>{item.covered ? 'Cubierto' : 'Pausado'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-call btn-sm"
+                            onClick={() => {
+                              setEditingCoverageId(item.id);
+                              setCoverageDraft({
+                                notes: '',
+                                localitiesText: (item.localities || []).join(', '),
+                              });
+                            }}
+                          >
+                            <Pencil size={14} />
+                            <span>Localidades</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            </div>
+
+            <div className="admin-card">
+              <h2 style={{ fontFamily: 'var(--font-display)', margin: '0 0 0.25rem' }}>
+                {editingRouteId ? 'Editar Tarjeta de Cobertura' : 'Agregar Tarjeta de Cobertura'}
               </h2>
+              <p style={{ margin: '0 0 1rem', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
+                Agrupa municipios y localidades/rancherías visibles junto al mapa (sin días ni horarios).
+              </p>
               <form onSubmit={handleRouteSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                 <div className="form-grid-2">
                   <div className="form-field">
-                    <label>Zona o Ruta *</label>
+                    <label>Estado *</label>
+                    <select
+                      className="form-select"
+                      value={routeForm.state}
+                      onChange={(e) => setRouteForm({ ...routeForm, state: e.target.value })}
+                    >
+                      <option value="Jalisco">Jalisco</option>
+                      <option value="Guanajuato">Guanajuato</option>
+                      <option value="Michoacán">Michoacán</option>
+                    </select>
+                  </div>
+                  <div className="form-field">
+                    <label>Nombre de la zona / municipio *</label>
                     <input
                       type="text"
                       className="form-input"
-                      placeholder="Ej. Tepatitlán de Morelos (Tepa)"
+                      placeholder="Ej. Los Altos Sur"
                       value={routeForm.zone}
                       onChange={(e) => setRouteForm({ ...routeForm, zone: e.target.value })}
                       required
                     />
                   </div>
-                  <div className="form-field">
-                    <label>Municipio / Región *</label>
-                    <input
-                      type="text"
-                      className="form-input"
-                      placeholder="Ej. Tepatitlán, Jalisco"
-                      value={routeForm.municipality}
-                      onChange={(e) => setRouteForm({ ...routeForm, municipality: e.target.value })}
-                      required
-                    />
-                  </div>
                 </div>
-                <div className="form-grid-2">
-                  <div className="form-field">
-                    <label>Días de reparto *</label>
-                    <input
-                      type="text"
-                      className="form-input"
-                      placeholder="Ej. Martes, Jueves y Sábado"
-                      value={routeForm.days}
-                      onChange={(e) => setRouteForm({ ...routeForm, days: e.target.value })}
-                      required
-                    />
-                  </div>
-                  <div className="form-field">
-                    <label>Horario</label>
-                    <input
-                      type="text"
-                      className="form-input"
-                      placeholder="Ej. 10:00 a.m. – 6:00 p.m."
-                      value={routeForm.schedule}
-                      onChange={(e) => setRouteForm({ ...routeForm, schedule: e.target.value })}
-                    />
-                  </div>
-                </div>
-                <div className="form-grid-2">
-                  <div className="form-field">
-                    <label>Etiqueta de estado</label>
-                    <input
-                      type="text"
-                      className="form-input"
-                      placeholder="Ej. Ruta Diaria, Cobertura Rural"
-                      value={routeForm.status}
-                      onChange={(e) => setRouteForm({ ...routeForm, status: e.target.value })}
-                    />
-                  </div>
-                  <div className="form-field">
-                    <label>Notas de cobertura</label>
-                    <input
-                      type="text"
-                      className="form-input"
-                      placeholder="Detalles sobre pedidos mínimos o salones"
-                      value={routeForm.notes}
-                      onChange={(e) => setRouteForm({ ...routeForm, notes: e.target.value })}
-                    />
-                  </div>
+
+                <div className="form-field">
+                  <label>Municipios y localidades / rancherías incluidas (separadas por coma) *</label>
+                  <textarea
+                    rows={2}
+                    className="form-textarea"
+                    placeholder="Ej. Arandas, Tepatitlán de Morelos, Capilla de Guadalupe, Pegueros, San José de Gracia"
+                    value={routeForm.localities}
+                    onChange={(e) => setRouteForm({ ...routeForm, localities: e.target.value })}
+                    required
+                  />
                 </div>
 
                 <div style={{ display: 'flex', gap: '0.6rem' }}>
                   <button type="submit" className="btn btn-primary" disabled={busyAction}>
                     <Save size={16} />
-                    <span>{editingRouteId ? 'Guardar Cambios' : 'Agregar Ruta'}</span>
+                    <span>{editingRouteId ? 'Guardar Cambios' : 'Agregar Zona'}</span>
                   </button>
                   {editingRouteId && (
                     <button
@@ -1094,42 +1302,59 @@ export default function AdminPage({ onNavigateHome }) {
 
             <div className="admin-card">
               <h3 style={{ fontFamily: 'var(--font-display)', margin: '0 0 1rem' }}>
-                Rutas Configuradas ({routes.length})
+                Zonas de Cobertura Configuradas ({routes.length})
               </h3>
               <div className="admin-list-table">
-                {routes.map((r) => (
-                  <div key={r.id} className="admin-row">
-                    <div>
-                      <div style={{ fontWeight: 800 }}>
-                        {r.zone} <span style={{ color: 'var(--color-accent-orange)', fontSize: '0.8rem' }}>({r.status})</span>
+                {routes.map((r) => {
+                  const locs = Array.isArray(r.localities)
+                    ? r.localities
+                    : typeof r.localities === 'string'
+                      ? r.localities
+                          .split(',')
+                          .map((s) => s.trim())
+                          .filter(Boolean)
+                      : [];
+                  return (
+                    <div key={r.id} className="admin-row">
+                      <div style={{ flex: '1 1 280px' }}>
+                        <div style={{ fontWeight: 800 }}>
+                          {r.zone}{' '}
+                          <span style={{ color: 'var(--color-accent-orange)', fontSize: '0.8rem' }}>
+                            · {r.state || 'Jalisco'}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: '0.83rem', color: 'var(--color-text-muted)', marginTop: '0.2rem' }}>
+                          {locs.join(', ')}
+                        </div>
                       </div>
-                      <div style={{ fontSize: '0.84rem', color: 'var(--color-text-muted)' }}>
-                        {r.municipality} · {r.days} · {r.schedule}
+                      <div style={{ display: 'flex', gap: '0.45rem' }}>
+                        <button
+                          type="button"
+                          className="btn btn-call btn-sm"
+                          onClick={() => {
+                            setEditingRouteId(r.id);
+                            setRouteForm({
+                              state: r.state || 'Jalisco',
+                              zone: r.zone || '',
+                              localities: locs.join(', '),
+                            });
+                          }}
+                        >
+                          <Pencil size={15} />
+                          <span>Editar</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-call btn-sm"
+                          style={{ color: 'var(--color-danger)' }}
+                          onClick={() => handleDeleteRoute(r.id, r.zone)}
+                        >
+                          <Trash2 size={15} />
+                        </button>
                       </div>
                     </div>
-                    <div style={{ display: 'flex', gap: '0.45rem' }}>
-                      <button
-                        type="button"
-                        className="btn btn-call btn-sm"
-                        onClick={() => {
-                          setEditingRouteId(r.id);
-                          setRouteForm({ ...EMPTY_ROUTE, ...r });
-                        }}
-                      >
-                        <Pencil size={15} />
-                        <span>Editar</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-call btn-sm"
-                        style={{ color: 'var(--color-danger)' }}
-                        onClick={() => handleDeleteRoute(r.id, r.zone)}
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </>
