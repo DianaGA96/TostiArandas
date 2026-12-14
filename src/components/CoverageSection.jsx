@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { MapPin, MessageCircle, Truck } from 'lucide-react';
+import { MessageCircle, Truck, MapPin } from 'lucide-react';
 import CoverageMap25D from './CoverageMap25D';
 import {
   COMPILED_MUNICIPALITIES,
@@ -14,53 +14,133 @@ function normalizeName(value) {
     .toLowerCase();
 }
 
+function parseLocalities(raw) {
+  if (Array.isArray(raw)) return raw.map((s) => String(s).trim()).filter(Boolean);
+  if (typeof raw === 'string') {
+    return raw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
 export default function CoverageSection({
-  routes,
-  coverageList,
+  routes = [],
+  coverageList = [],
   settings,
   onVerifyCoverage,
 }) {
-  // Selección compartida entre el mapa 2.5D, el carrusel horizontal y las tarjetas de cobertura
   const [selectedTarget, setSelectedTarget] = useState({
     muniId: 'jal-tepatitlan-de-morelos',
     pinId: null,
+    autoFocusState: false,
   });
 
-  // Lookup acento-insensible para conectar chips de tarjetas -> rebanadas/pines del mapa 2.5D
+  // Lookup acento-insensible para conectar los 3 selectores clásicos con las rebanadas/pines del mapa
   const locationLookup = useMemo(() => {
     const map = new Map();
     COMPILED_MUNICIPALITIES.forEach((m) => {
-      map.set(normalizeName(m.name), { muniId: m.id, pinId: null });
+      map.set(normalizeName(m.name), { muniId: m.id, pinId: null, displayName: m.name });
     });
     COMPILED_LOCALITY_PINS.forEach((p) => {
       map.set(normalizeName(p.name), {
         muniId: p.parentMunicipalityId,
         pinId: p.id,
+        displayName: p.name,
       });
     });
     return map;
   }, []);
 
-  const activeNameNormalized = useMemo(() => {
+  // Construir exactamente 3 selectores clásicos agrupados por estado/región desde `routes`
+  const regionalSelectors = useMemo(() => {
+    const altosSur = [];
+    const altosNorteCienega = [];
+    const gtoMichGroups = [];
+
+    routes.forEach((r) => {
+      const stateNorm = normalizeName(r.state || 'Jalisco');
+      const zoneNorm = normalizeName(r.zone || '');
+      const locs = parseLocalities(r.localities);
+      if (locs.length === 0) return;
+
+      if (stateNorm.includes('jalisco')) {
+        if (zoneNorm.includes('norte') || zoneNorm.includes('cienega')) {
+          altosNorteCienega.push(...locs);
+        } else {
+          altosSur.push(...locs);
+        }
+      } else {
+        gtoMichGroups.push({
+          groupLabel: `${r.zone || r.state} (${r.state})`,
+          options: locs,
+        });
+      }
+    });
+
+    const dedupe = (arr) => [...new Set(arr)];
+
+    return [
+      {
+        id: 'selector-altos-sur',
+        title: 'Los Altos Sur',
+        badge: 'Jalisco',
+        placeholder: 'Selecciona municipio o comunidad (Altos Sur)...',
+        groups: [{ groupLabel: null, options: dedupe(altosSur) }],
+      },
+      {
+        id: 'selector-altos-norte-cienega',
+        title: 'Los Altos Norte y La Ciénega',
+        badge: 'Jalisco',
+        placeholder: 'Selecciona municipio o comunidad (Altos Norte / Ciénega)...',
+        groups: [{ groupLabel: null, options: dedupe(altosNorteCienega) }],
+      },
+      {
+        id: 'selector-gto-mich',
+        title: 'Guanajuato y Michoacán',
+        badge: 'Interestatal',
+        placeholder: 'Selecciona municipio (Guanajuato / Michoacán)...',
+        groups:
+          gtoMichGroups.length > 0
+            ? gtoMichGroups
+            : [
+                {
+                  groupLabel: 'Corredor Poniente de Guanajuato',
+                  options: ['San Francisco del Rincón', 'Cuerámaro'],
+                },
+                {
+                  groupLabel: 'Zona Norte de Michoacán',
+                  options: ['La Piedad'],
+                },
+              ],
+      },
+    ];
+  }, [routes]);
+
+  // Nombre actualmente seleccionado en el mapa para sincronizar el valor del <select> correspondiente
+  const activeLocationName = useMemo(() => {
     if (selectedTarget.pinId) {
       const pin = COMPILED_LOCALITY_PINS.find((p) => p.id === selectedTarget.pinId);
-      if (pin) return normalizeName(pin.name);
+      if (pin) return pin.name;
     }
     const muni = COMPILED_MUNICIPALITIES.find((m) => m.id === selectedTarget.muniId);
-    return muni ? normalizeName(muni.name) : '';
+    return muni ? muni.name : '';
   }, [selectedTarget]);
 
-  const handleRouteLocalityClick = (localityName) => {
-    const target = locationLookup.get(normalizeName(localityName));
+  const activeNameNorm = normalizeName(activeLocationName);
+
+  const handleSelectorChange = (chosenValue) => {
+    if (!chosenValue) return;
+    const target = locationLookup.get(normalizeName(chosenValue));
     if (target) {
-      setSelectedTarget({ ...target });
-      // En móvil desplazamos suavemente hacia el mapa si el usuario tocó una tarjeta abajo
-      if (typeof window !== 'undefined' && window.innerWidth < 1040) {
-        const mapEl = document.getElementById('cobertura-mapa-25d');
-        mapEl?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }
+      setSelectedTarget({
+        muniId: target.muniId,
+        pinId: target.pinId,
+        autoFocusState: true,
+      });
     } else {
-      onVerifyCoverage(localityName);
+      onVerifyCoverage(chosenValue);
     }
   };
 
@@ -87,77 +167,92 @@ export default function CoverageSection({
             Llegamos a Jalisco, Guanajuato y Michoacán
           </h2>
           <p className="section-subtitle">
-            Entregamos en municipios, delegaciones y rancherías de <strong>Jalisco</strong>,{' '}
-            <strong>Guanajuato</strong> y <strong>Michoacán</strong>. Toca cualquier lugar para
-            resaltarlo en el mapa y cotizar tu pedido.
+            Selecciona tu municipio o comunidad en cualquiera de las tres regiones para ubicarlo en
+            el mapa 2.5D y cotizar tu pedido por WhatsApp.
           </p>
         </div>
 
         <div className="coverage-layout">
-          {/* Mapa interactivo 2.5D con filtro de estados, carrusel sincronizado y tarjeta de detalle */}
+          {/* Mapa interactivo 2.5D optimizado */}
           <div id="cobertura-mapa-25d">
             <CoverageMap25D
               coverageList={coverageList}
               selectedTarget={selectedTarget}
-              onSelectTarget={setSelectedTarget}
+              onSelectTarget={(next) => setSelectedTarget({ ...next, autoFocusState: false })}
               onQuoteLocation={(loc) => onVerifyCoverage(loc)}
             />
           </div>
 
-          {/* Tarjetas limpias de cobertura: SOLO municipios y localidades/rancherías (sin días ni horarios) */}
-          <div className="routes-grid">
-            {routes.map((route) => {
-              const localitiesList = Array.isArray(route.localities)
-                ? route.localities
-                : typeof route.localities === 'string'
-                  ? route.localities
-                      .split(',')
-                      .map((s) => s.trim())
-                      .filter(Boolean)
-                  : [];
+          {/* 3 selectores clásicos por región / estado (reemplaza carrusel horizontal y tarjetas múltiples) */}
+          <div className="regional-selectors-panel">
+            <div className="regional-selectors-header">
+              <h3>
+                <MapPin
+                  size={18}
+                  color="var(--color-primary-orange)"
+                  style={{ display: 'inline', marginRight: '6px', verticalAlign: '-3px' }}
+                />
+                Buscar por Región y Estado
+              </h3>
+              <p>
+                Elige un municipio o comunidad para resaltarlo directamente en el mapa 2.5D.
+              </p>
+            </div>
+
+            {regionalSelectors.map((selector) => {
+              const allOptions = selector.groups.flatMap((g) => g.options);
+              const matchedOption =
+                allOptions.find((opt) => normalizeName(opt) === activeNameNorm) || '';
 
               return (
-                <article key={route.id} className="route-card">
-                  <div className="route-card-top">
-                    <h3 className="route-zone">{route.zone}</h3>
-                    <span className="route-status">{route.state || 'Jalisco'}</span>
+                <div
+                  key={selector.id}
+                  className={`regional-select-group ${matchedOption ? 'is-active' : ''}`}
+                >
+                  <div className="regional-select-top">
+                    <label htmlFor={selector.id} className="regional-select-label">
+                      {selector.title}
+                    </label>
+                    <span className="regional-select-badge">
+                      {selector.badge} · {allOptions.length}
+                    </span>
                   </div>
 
-                  {localitiesList.length > 0 && (
-                    <div className="route-locality-chips">
-                      {localitiesList.map((loc) => {
-                        const isActive = normalizeName(loc) === activeNameNormalized;
-                        return (
-                          <button
-                            key={loc}
-                            type="button"
-                            className={`route-locality-btn ${isActive ? 'active' : ''}`}
-                            onClick={() => handleRouteLocalityClick(loc)}
-                          >
-                            <MapPin size={12} />
-                            <span>{loc}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </article>
+                  <select
+                    id={selector.id}
+                    className="regional-select-input"
+                    value={matchedOption}
+                    onChange={(e) => handleSelectorChange(e.target.value)}
+                  >
+                    <option value="">{selector.placeholder}</option>
+                    {selector.groups.map((grp, idx) =>
+                      grp.groupLabel ? (
+                        <optgroup key={`${selector.id}-grp-${idx}`} label={grp.groupLabel}>
+                          {grp.options.map((loc) => (
+                            <option key={loc} value={loc}>
+                              {loc}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ) : (
+                        grp.options.map((loc) => (
+                          <option key={loc} value={loc}>
+                            {loc}
+                          </option>
+                        ))
+                      )
+                    )}
+                  </select>
+                </div>
               );
             })}
 
-            <div
-              className="route-card"
-              style={{
-                background: 'linear-gradient(135deg, #FFF8E6 0%, #FFEBC6 100%)',
-                borderColor: 'rgba(255, 107, 0, 0.35)',
-              }}
-            >
-              <h3 className="route-zone" style={{ marginBottom: '0.35rem' }}>
-                ¿Tu salón o ranchería no aparece aquí?
-              </h3>
-              <p className="route-notes" style={{ marginBottom: '0.9rem' }}>
-                Escríbenos por WhatsApp al <strong>{settings.phoneDisplay || '348 104 6705'}</strong>{' '}
-                para confirmar envío a comunidades cercanas en Jalisco, Guanajuato o Michoacán.
+            <div className="regional-whatsapp-box">
+              <h4>¿Tu salón o ranchería no aparece en la lista?</h4>
+              <p>
+                Escríbenos por WhatsApp al{' '}
+                <strong>{settings.phoneDisplay || '348 104 6705'}</strong> para confirmar envío a
+                comunidades cercanas en Jalisco, Guanajuato o Michoacán.
               </p>
               <button type="button" className="btn btn-whatsapp btn-sm" onClick={quickCoverageWa}>
                 <MessageCircle size={15} />

@@ -7,16 +7,11 @@ import {
   COMPILED_LOCALITY_PINS,
 } from '../data/compiledStatesMap';
 
-// Capas de extrusión vertical 2.5D para dar grosor de "pastel" a cada estado
+// 3 capas limpias de extrusión vertical 2.5D (en lugar de 8 + feGaussianBlur) para fluidez 60fps en iPhone
 const STATE_EXTRUSION_LAYERS = [
-  { dy: 15, fill: '#8D3609' },
-  { dy: 13, fill: '#A2410E' },
-  { dy: 11, fill: '#B64C12' },
-  { dy: 9, fill: '#C85A17' },
-  { dy: 7, fill: '#D4661F' },
-  { dy: 5, fill: '#DF762A' },
-  { dy: 3, fill: '#E88639' },
-  { dy: 1.5, fill: '#F0974D' },
+  { dy: 12, fill: '#963A0B' },
+  { dy: 7, fill: '#C85A17' },
+  { dy: 3, fill: '#E37E31' },
 ];
 
 // Presets de encuadre animado del SVG viewBox por estado (misma proporción ~1.07:1)
@@ -42,6 +37,79 @@ function normalizeText(str) {
     .toLowerCase();
 }
 
+function formatViewBox(vb) {
+  return `${vb.x.toFixed(1)} ${vb.y.toFixed(1)} ${vb.width.toFixed(1)} ${vb.height.toFixed(1)}`;
+}
+
+// Capa estática memoizada de las 3 plataformas estatales 2.5D (nunca se re-renderiza al tocar municipios)
+const StatePlatformsLayer = React.memo(function StatePlatformsLayer({ showLabels }) {
+  return (
+    <>
+      {COMPILED_STATES.map((state) => (
+        <g key={state.id} className="cake-state-platform">
+          {/* Sombra ambiental vectorial sin feGaussianBlur (ultra rápida en iOS Safari) */}
+          <path
+            d={state.path}
+            transform="translate(0, 18)"
+            fill="rgba(141, 54, 9, 0.15)"
+          />
+
+          {/* Extrusión 2.5D en 3 niveles cálidos caramelo/terracota */}
+          {STATE_EXTRUSION_LAYERS.map((layer) => (
+            <path
+              key={`${state.id}-ext-${layer.dy}`}
+              d={state.path}
+              transform={`translate(0, ${layer.dy})`}
+              fill={layer.fill}
+              stroke={layer.fill}
+              strokeWidth="1.2"
+              strokeLinejoin="round"
+            />
+          ))}
+
+          {/* Superficie superior cálida naranja claro */}
+          <path
+            d={state.path}
+            fill="url(#stateCakeSurface)"
+            stroke="var(--map-state-stroke, #DF893C)"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+
+          {/* Textura táctil ligera */}
+          <path
+            d={state.path}
+            fill="url(#cakeGrainPattern)"
+            stroke="var(--map-state-rim, #FFF2DC)"
+            strokeWidth="1"
+            strokeLinejoin="round"
+            style={{ pointerEvents: 'none' }}
+          />
+
+          {showLabels && (
+            <g
+              transform={`translate(${state.labelPos.x}, ${state.labelPos.y})`}
+              style={{ pointerEvents: 'none' }}
+            >
+              <rect
+                x="-54"
+                y="-13"
+                width="108"
+                height="24"
+                rx="12"
+                className="cake-state-label-pill"
+              />
+              <text x="0" y="3.5" textAnchor="middle" className="cake-state-label-text">
+                {state.name}
+              </text>
+            </g>
+          )}
+        </g>
+      ))}
+    </>
+  );
+});
+
 export default function CoverageMap25D({
   coverageList = [],
   selectedTarget = null,
@@ -51,21 +119,16 @@ export default function CoverageMap25D({
   const [activeStateFilter, setActiveStateFilter] = useState('todos');
   const [hoveredMuniId, setHoveredMuniId] = useState(null);
   const [hoveredPinId, setHoveredPinId] = useState(null);
-
-  // Por defecto iniciamos con Tepatitlán de Morelos seleccionado para lucir el efecto 2.5D en móvil
   const [internalSelectedMuniId, setInternalSelectedMuniId] = useState(
     'jal-tepatitlan-de-morelos'
   );
   const [internalSelectedPinId, setInternalSelectedPinId] = useState(null);
   const [cursor, setCursor] = useState({ visible: false, x: 0, y: 0 });
 
-  // Estado animado del viewBox
-  const [animatedViewBox, setAnimatedViewBox] = useState(STATE_VIEWBOX_PRESETS.todos);
-  const currentViewBoxRef = useRef(STATE_VIEWBOX_PRESETS.todos);
+  // Animación de viewBox vía DOM ref (0 re-renders de React durante la transición para 60fps en iPhone)
+  const svgRef = useRef(null);
+  const currentViewBoxRef = useRef({ ...STATE_VIEWBOX_PRESETS.todos });
   const animFrameRef = useRef(null);
-
-  // Refs de los chips del carrusel horizontal para auto-scroll sincronizado
-  const chipRefs = useRef(new Map());
 
   const selectedMuniId = selectedTarget?.muniId ?? internalSelectedMuniId;
   const selectedPinId =
@@ -73,7 +136,6 @@ export default function CoverageMap25D({
       ? selectedTarget.pinId ?? null
       : internalSelectedPinId;
 
-  // Combinar geometría pre-compilada con estado/localidades de Firestore o respaldo local
   const municipalities = useMemo(() => {
     const byId = new Map(coverageList.map((item) => [item.id, item]));
     return COMPILED_MUNICIPALITIES.map((geo) => {
@@ -96,71 +158,34 @@ export default function CoverageMap25D({
     []
   );
 
-  // Lista completa para el carrusel horizontal (municipios cubiertos + delegaciones/rancherías con pin)
-  const allCarouselItems = useMemo(() => {
-    const items = [];
-    for (const m of municipalities) {
-      if (!m.covered) continue;
-      items.push({
-        key: `muni:${m.id}`,
-        type: 'muni',
-        id: m.id,
-        muniId: m.id,
-        pinId: null,
-        name: m.name,
-        stateId: m.stateId,
-        stateName: m.stateName,
-        badge: m.stateName,
-      });
-
-      const childPins = COMPILED_LOCALITY_PINS.filter(
-        (p) => p.parentMunicipalityId === m.id
-      );
-      for (const pin of childPins) {
-        items.push({
-          key: `pin:${pin.id}`,
-          type: 'pin',
-          id: pin.id,
-          muniId: m.id,
-          pinId: pin.id,
-          name: pin.name,
-          stateId: pin.stateId,
-          stateName: pin.stateName,
-          badge: pin.kind,
-        });
-      }
-    }
-    return items;
-  }, [municipalities]);
-
-  const visibleCarouselItems = useMemo(() => {
-    if (activeStateFilter === 'todos') return allCarouselItems;
-    return allCarouselItems.filter((item) => item.stateId === activeStateFilter);
-  }, [allCarouselItems, activeStateFilter]);
-
   // Conteo de ubicaciones cubiertas por estado (municipios + sub-localidades pin)
   const stateCounts = useMemo(() => {
     const counts = { todos: 0, jalisco: 0, guanajuato: 0, michoacan: 0 };
-    allCarouselItems.forEach((item) => {
+    municipalities.forEach((m) => {
+      if (!m.covered) return;
       counts.todos += 1;
-      if (counts[item.stateId] !== undefined) counts[item.stateId] += 1;
+      if (counts[m.stateId] !== undefined) counts[m.stateId] += 1;
+    });
+    COMPILED_LOCALITY_PINS.forEach((pin) => {
+      const parent = muniById.get(pin.parentMunicipalityId);
+      if (!parent?.covered) return;
+      counts.todos += 1;
+      if (counts[pin.stateId] !== undefined) counts[pin.stateId] += 1;
     });
     return counts;
-  }, [allCarouselItems]);
+  }, [municipalities, muniById]);
 
-  // Animar suavemente el SVG viewBox al cambiar el filtro de estado
+  // Animar SVG viewBox directamente en el nodo DOM sin provocar re-renders en React
   useEffect(() => {
     const target = STATE_VIEWBOX_PRESETS[activeStateFilter] || STATE_VIEWBOX_PRESETS.todos;
     const start = { ...currentViewBoxRef.current };
-    const duration = 380;
+    const duration = 320;
     const startTime = performance.now();
 
     if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
 
     const step = (now) => {
-      const elapsed = now - startTime;
-      const t = Math.min(1, elapsed / duration);
-      // Cubic ease-out
+      const t = Math.min(1, (now - startTime) / duration);
       const ease = 1 - Math.pow(1 - t, 3);
       const next = {
         x: start.x + (target.x - start.x) * ease,
@@ -169,7 +194,9 @@ export default function CoverageMap25D({
         height: start.height + (target.height - start.height) * ease,
       };
       currentViewBoxRef.current = next;
-      setAnimatedViewBox(next);
+      if (svgRef.current) {
+        svgRef.current.setAttribute('viewBox', formatViewBox(next));
+      }
       if (t < 1) {
         animFrameRef.current = requestAnimationFrame(step);
       }
@@ -181,61 +208,36 @@ export default function CoverageMap25D({
     };
   }, [activeStateFilter]);
 
-  // Sincronizar enfoque de estado si llega una selección externa desde las tarjetas de cobertura
+  // Si el usuario elige desde alguno de los 3 selectores clásicos, enfocar el estado si aplica
   useEffect(() => {
     if (!selectedTarget?.muniId) return;
     const muni = muniById.get(selectedTarget.muniId);
     if (!muni) return;
 
-    if (activeStateFilter !== 'todos' && activeStateFilter !== muni.stateId) {
+    if (selectedTarget.autoFocusState) {
       setActiveStateFilter(muni.stateId);
-    }
-
-    const chipKey = selectedTarget.pinId
-      ? `pin:${selectedTarget.pinId}`
-      : `muni:${selectedTarget.muniId}`;
-    const chipEl = chipRefs.current.get(chipKey);
-    if (chipEl) {
-      chipEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    } else if (activeStateFilter !== 'todos' && activeStateFilter !== muni.stateId) {
+      setActiveStateFilter(muni.stateId);
     }
   }, [selectedTarget, muniById, activeStateFilter]);
 
-  const scrollChipIntoView = useCallback((chipKey) => {
-    window.requestAnimationFrame(() => {
-      const chipEl = chipRefs.current.get(chipKey);
-      if (chipEl) {
-        chipEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-      }
-    });
-  }, []);
-
   const commitSelection = useCallback(
-    (muniId, pinId = null, { fromMap = false, autoFocusState = false } = {}) => {
+    (muniId, pinId = null, { autoFocusState = false } = {}) => {
       setInternalSelectedMuniId(muniId);
       setInternalSelectedPinId(pinId);
-      onSelectTarget?.({ muniId, pinId });
+      onSelectTarget?.({ muniId, pinId, autoFocusState });
 
       const muni = muniById.get(muniId);
-      if (muni) {
-        const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
-        if (autoFocusState && (isMobile || activeStateFilter !== 'todos')) {
-          setActiveStateFilter(muni.stateId);
-        } else if (activeStateFilter !== 'todos' && activeStateFilter !== muni.stateId) {
-          setActiveStateFilter(muni.stateId);
-        }
-      }
-
-      if (fromMap) {
-        scrollChipIntoView(pinId ? `pin:${pinId}` : `muni:${muniId}`);
+      if (muni && (autoFocusState || (activeStateFilter !== 'todos' && activeStateFilter !== muni.stateId))) {
+        setActiveStateFilter(muni.stateId);
       }
     },
-    [muniById, activeStateFilter, onSelectTarget, scrollChipIntoView]
+    [muniById, activeStateFilter, onSelectTarget]
   );
 
   const handleStateTabClick = (stateId) => {
     setActiveStateFilter(stateId);
     if (stateId !== 'todos') {
-      // Seleccionar un municipio destacado de ese estado para que el efecto cake-slice se vea al instante
       const currentMuni = muniById.get(selectedMuniId);
       if (!currentMuni || currentMuni.stateId !== stateId) {
         const defaultMuni =
@@ -243,18 +245,17 @@ export default function CoverageMap25D({
             ? muniById.get('jal-tepatitlan-de-morelos')
             : municipalities.find((m) => m.stateId === stateId && m.covered);
         if (defaultMuni) {
-          commitSelection(defaultMuni.id, null, { fromMap: true, autoFocusState: false });
+          commitSelection(defaultMuni.id, null);
         }
       }
     }
   };
 
-  // Qué rebanada está levantada (hover en escritorio o selección activa en toque/clic)
   const activeHoverPin = hoveredPinId ? pinById.get(hoveredPinId) : null;
   const liftedMuniId = activeHoverPin?.parentMunicipalityId || hoveredMuniId || selectedMuniId;
   const liftedMuni = liftedMuniId ? muniById.get(liftedMuniId) : null;
 
-  // Tooltip flotante de escritorio (oculto en @media (hover: none), SIN días ni horarios)
+  // Tooltip flotante solo para escritorio con mouse (oculto en @media (hover: none))
   const tooltipData = useMemo(() => {
     if (!cursor.visible) return null;
     if (activeHoverPin) {
@@ -278,7 +279,7 @@ export default function CoverageMap25D({
     return null;
   }, [cursor.visible, activeHoverPin, hoveredMuniId, muniById]);
 
-  // Tarjeta de detalle fija debajo del carrusel (SOLO nombre, estado, delegaciones/rancherías y WhatsApp)
+  // Tarjeta fija de detalle debajo del mapa (SIN días ni horarios)
   const detailInfo = useMemo(() => {
     if (selectedPinId) {
       const pin = pinById.get(selectedPinId);
@@ -322,16 +323,13 @@ export default function CoverageMap25D({
     const matchingPin = COMPILED_LOCALITY_PINS.find((p) => normalizeText(p.name) === norm);
     if (matchingPin) {
       commitSelection(matchingPin.parentMunicipalityId, matchingPin.id, {
-        fromMap: true,
         autoFocusState: true,
       });
     }
   };
 
-  // Escala visual de pines cuando se hace zoom para que mantengan proporción nítida
-  const zoomScaleFactor = Math.min(1, animatedViewBox.width / MAP_VIEWBOX.width);
-  const pinDotRadius = Math.max(2.6, 4.1 * zoomScaleFactor + 0.5);
-  const pinHitRadius = 14; // Área táctil amplia solicitada (<circle r="14" fill="transparent" />)
+  const isZoomed = activeStateFilter !== 'todos';
+  const pinDotRadius = isZoomed ? 3.1 : 4.2;
 
   return (
     <div className="coverage-map-card">
@@ -341,12 +339,13 @@ export default function CoverageMap25D({
             Mapa Interactivo 2.5D — Jalisco, Guanajuato y Michoacán
           </h3>
           <p className="coverage-map-sub">
-            Toca un estado para acercar o selecciona cualquier municipio y localidad del mapa.
+            Toca un estado para acercar o selecciona un municipio y comunidad en el mapa o en los
+            selectores regionales.
           </p>
         </div>
       </div>
 
-      {/* Barra segmentada de estados con conteo de ubicaciones */}
+      {/* Barra segmentada de estados con conteo */}
       <div
         className="map-state-segmented"
         role="tablist"
@@ -382,11 +381,12 @@ export default function CoverageMap25D({
         </span>
       </div>
 
-      {/* Escenario SVG 2.5D con viewBox animado y touch-action: manipulation */}
+      {/* Escenario SVG 2.5D optimizado (sin feGaussianBlur, viewBox por ref, touch-action: manipulation) */}
       <div className="cake-map-stage" onMouseLeave={handleLeaveInteractive}>
         <svg
+          ref={svgRef}
           className="cake-map-svg"
-          viewBox={`${animatedViewBox.x.toFixed(1)} ${animatedViewBox.y.toFixed(1)} ${animatedViewBox.width.toFixed(1)} ${animatedViewBox.height.toFixed(1)}`}
+          viewBox={formatViewBox(STATE_VIEWBOX_PRESETS.todos)}
           role="img"
           aria-label="Mapa interactivo 2.5D de cobertura TostyArandas en Jalisco, Guanajuato y Michoacán"
         >
@@ -397,11 +397,10 @@ export default function CoverageMap25D({
               <stop offset="100%" stopColor="var(--map-state-fill-deep, #FFCC8F)" />
             </linearGradient>
 
-            <pattern id="cakeGrainPattern" width="14" height="14" patternUnits="userSpaceOnUse">
-              <circle cx="3" cy="3" r="0.95" fill="#C85A17" fillOpacity="0.11" />
-              <circle cx="10" cy="7" r="0.7" fill="#FFFDF7" fillOpacity="0.45" />
-              <circle cx="6" cy="12" r="0.8" fill="#B64C12" fillOpacity="0.08" />
-              <circle cx="12.5" cy="2.5" r="0.6" fill="#E0782B" fillOpacity="0.1" />
+            <pattern id="cakeGrainPattern" width="16" height="16" patternUnits="userSpaceOnUse">
+              <circle cx="3" cy="3" r="0.9" fill="#C85A17" fillOpacity="0.11" />
+              <circle cx="11" cy="8" r="0.7" fill="#FFFDF7" fillOpacity="0.42" />
+              <circle cx="7" cy="13" r="0.8" fill="#B64C12" fillOpacity="0.08" />
             </pattern>
 
             <linearGradient id="coveredSliceGrad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -420,78 +419,10 @@ export default function CoverageMap25D({
               <stop offset="0%" stopColor="#FF9E1B" />
               <stop offset="100%" stopColor="#E84E0F" />
             </linearGradient>
-
-            <filter id="platformAmbientShadow" x="-15%" y="-10%" width="130%" height="140%">
-              <feGaussianBlur in="SourceAlpha" stdDeviation="8" />
-              <feOffset dx="0" dy="18" result="offsetblur" />
-              <feFlood floodColor="#8D3609" floodOpacity="0.22" />
-              <feComposite in2="offsetblur" operator="in" />
-              <feMerge>
-                <feMergeNode />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
           </defs>
 
-          {/* 1. PLATAFORMAS ESTATALES 2.5D */}
-          {COMPILED_STATES.map((state) => (
-            <g key={state.id} className="cake-state-platform">
-              <path
-                d={state.path}
-                transform="translate(0, 17)"
-                fill="rgba(141, 54, 9, 0.16)"
-                filter="url(#platformAmbientShadow)"
-              />
-
-              {STATE_EXTRUSION_LAYERS.map((layer) => (
-                <path
-                  key={`${state.id}-ext-${layer.dy}`}
-                  d={state.path}
-                  transform={`translate(0, ${layer.dy})`}
-                  fill={layer.fill}
-                  stroke={layer.fill}
-                  strokeWidth="1.2"
-                  strokeLinejoin="round"
-                />
-              ))}
-
-              <path
-                d={state.path}
-                fill="url(#stateCakeSurface)"
-                stroke="var(--map-state-stroke, #DF893C)"
-                strokeWidth="2"
-                strokeLinejoin="round"
-              />
-
-              <path
-                d={state.path}
-                fill="url(#cakeGrainPattern)"
-                stroke="var(--map-state-rim, #FFF2DC)"
-                strokeWidth="1"
-                strokeLinejoin="round"
-                style={{ pointerEvents: 'none' }}
-              />
-
-              {activeStateFilter === 'todos' && (
-                <g
-                  transform={`translate(${state.labelPos.x}, ${state.labelPos.y})`}
-                  style={{ pointerEvents: 'none' }}
-                >
-                  <rect
-                    x="-54"
-                    y="-13"
-                    width="108"
-                    height="24"
-                    rx="12"
-                    className="cake-state-label-pill"
-                  />
-                  <text x="0" y="3.5" textAnchor="middle" className="cake-state-label-text">
-                    {state.name}
-                  </text>
-                </g>
-              )}
-            </g>
-          ))}
+          {/* 1. PLATAFORMAS ESTATALES MEMOIZADAS */}
+          <StatePlatformsLayer showLabels={activeStateFilter === 'todos'} />
 
           {/* 2. REBANADAS EN REPOSO */}
           <g className="resting-municipalities-layer">
@@ -525,20 +456,20 @@ export default function CoverageMap25D({
                   }}
                   onMouseMove={handleMouseMove}
                   onMouseLeave={() => setHoveredMuniId(null)}
-                  onClick={() => commitSelection(muni.id, null, { fromMap: true })}
+                  onClick={() => commitSelection(muni.id, null)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      commitSelection(muni.id, null, { fromMap: true });
+                      commitSelection(muni.id, null);
                     }
                   }}
                 >
                   {muni.covered && (
                     <path
                       d={muni.path}
-                      transform="translate(0, 2.2)"
+                      transform="translate(0, 2)"
                       fill="#B64C12"
-                      fillOpacity="0.65"
+                      fillOpacity="0.6"
                       style={{ pointerEvents: 'none' }}
                     />
                   )}
@@ -553,7 +484,7 @@ export default function CoverageMap25D({
             })}
           </g>
 
-          {/* 3. REBANADA LEVANTADA EN PRIMER PLANO */}
+          {/* 3. REBANADA LEVANTADA EN PRIMER PLANO (CON SOMBRA VECTORIAL RÁPIDA EN iOS) */}
           {liftedMuni && (
             <g className="lifted-slice-overlay">
               <g
@@ -567,21 +498,21 @@ export default function CoverageMap25D({
                 }}
                 onMouseMove={handleMouseMove}
                 onMouseLeave={() => setHoveredMuniId(null)}
-                onClick={() => commitSelection(liftedMuni.id, null, { fromMap: true })}
+                onClick={() => commitSelection(liftedMuni.id, null)}
               >
+                {/* Sombra vectorial ligera debajo de la rebanada (evita repaint lento de CSS filter en iOS) */}
                 <path
                   d={liftedMuni.path}
-                  transform="translate(0, 5.5)"
-                  fill="#9E3F0C"
-                  stroke="#8D3609"
-                  strokeWidth="1"
-                  strokeLinejoin="round"
+                  transform="translate(0, 11)"
+                  fill="rgba(148, 55, 5, 0.25)"
+                  style={{ pointerEvents: 'none' }}
                 />
+                {/* Pared lateral 3D */}
                 <path
                   d={liftedMuni.path}
-                  transform="translate(0, 3)"
-                  fill="#C85A17"
-                  stroke="#B64C12"
+                  transform="translate(0, 4.5)"
+                  fill="#A2410E"
+                  stroke="#8D3609"
                   strokeWidth="1"
                   strokeLinejoin="round"
                 />
@@ -590,11 +521,6 @@ export default function CoverageMap25D({
                   className={`cake-muni-path ${liftedMuni.isHub ? 'is-hub' : ''} ${
                     !liftedMuni.covered ? 'is-inactive' : ''
                   }`}
-                />
-                <path
-                  d={liftedMuni.path}
-                  fill="url(#cakeGrainPattern)"
-                  style={{ pointerEvents: 'none' }}
                 />
               </g>
             </g>
@@ -612,7 +538,7 @@ export default function CoverageMap25D({
                 <circle
                   cx={muniById.get('jal-arandas').center.x}
                   cy={muniById.get('jal-arandas').center.y}
-                  r={Math.max(4, 5.6 * zoomScaleFactor + 0.6)}
+                  r={isZoomed ? 4.4 : 5.8}
                   fill="#1E1915"
                   stroke="#FFC700"
                   strokeWidth="2"
@@ -620,7 +546,7 @@ export default function CoverageMap25D({
                 <circle
                   cx={muniById.get('jal-arandas').center.x}
                   cy={muniById.get('jal-arandas').center.y}
-                  r={Math.max(1.6, 2.2 * zoomScaleFactor + 0.3)}
+                  r={isZoomed ? 1.8 : 2.3}
                   fill="#FFC700"
                 />
               </g>
@@ -653,17 +579,16 @@ export default function CoverageMap25D({
                   onMouseLeave={() => setHoveredPinId(null)}
                   onClick={(e) => {
                     e.stopPropagation();
-                    commitSelection(pin.parentMunicipalityId, pin.id, { fromMap: true });
+                    commitSelection(pin.parentMunicipalityId, pin.id);
                   }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      commitSelection(pin.parentMunicipalityId, pin.id, { fromMap: true });
+                      commitSelection(pin.parentMunicipalityId, pin.id);
                     }
                   }}
                 >
-                  {/* Área táctil amplia para móvil */}
-                  <circle cx={pin.x} cy={pin.y} r={pinHitRadius} fill="transparent" />
+                  <circle cx={pin.x} cy={pin.y} r="14" fill="transparent" />
                   <circle
                     cx={pin.x}
                     cy={pin.y}
@@ -685,54 +610,9 @@ export default function CoverageMap25D({
         </svg>
       </div>
 
-      {/* Carrusel horizontal sincronizado (scroll-snap) con todos los municipios y delegaciones */}
-      <div className="locality-carousel-wrap">
-        <p className="locality-carousel-label">
-          Desliza y selecciona un municipio o localidad ({visibleCarouselItems.length})
-        </p>
-        <div
-          className="locality-carousel"
-          role="listbox"
-          aria-label="Selector rápido de municipios y localidades cubiertas"
-        >
-          {visibleCarouselItems.map((item) => {
-            const isSelected =
-              item.type === 'pin'
-                ? selectedPinId === item.pinId
-                : !selectedPinId && selectedMuniId === item.muniId;
-
-            return (
-              <button
-                key={item.key}
-                ref={(el) => {
-                  if (el) chipRefs.current.set(item.key, el);
-                  else chipRefs.current.delete(item.key);
-                }}
-                type="button"
-                role="option"
-                aria-selected={isSelected}
-                className={`locality-chip ${isSelected ? 'active' : ''}`}
-                onClick={() =>
-                  commitSelection(item.muniId, item.pinId, {
-                    fromMap: false,
-                    autoFocusState: true,
-                  })
-                }
-              >
-                <MapPin size={13} />
-                <span>{item.name}</span>
-                <span className="locality-chip-state">
-                  {item.type === 'pin' ? '· Loc.' : `· ${item.stateName.slice(0, 3)}`}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
       {/* Tarjeta fija de detalle optimizada para móvil/toque (SIN días ni horarios) */}
       {detailInfo && (
-        <div className="map-detail-card" aria-live="polite">
+        <div className="map-detail-card" aria-live="polite" style={{ marginBottom: 0 }}>
           <div style={{ flex: '1 1 240px' }}>
             <div
               style={{
@@ -757,9 +637,7 @@ export default function CoverageMap25D({
                 <button
                   type="button"
                   className="quick-chip"
-                  onClick={() =>
-                    commitSelection(detailInfo.parentMuniId, null, { fromMap: true })
-                  }
+                  onClick={() => commitSelection(detailInfo.parentMuniId, null)}
                 >
                   <MapPin size={11} style={{ display: 'inline', marginRight: '4px' }} />
                   Municipio: {detailInfo.parentMuniName}

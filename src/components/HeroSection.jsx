@@ -67,6 +67,9 @@ export default function HeroSection({ settings, onOpenOrderModal }) {
             <img
               src="/images/hero-snacks.jpg"
               alt="Frituras y botanas artesanales TostyArandas: papas caseras, chicharrones de harina y churritos con chile y limón"
+              width="960"
+              height="864"
+              decoding="async"
             />
           </div>
 

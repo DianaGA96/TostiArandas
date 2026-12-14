@@ -1123,19 +1123,40 @@ a {
   color: #fff;
 }
 
-/* Rebanadas de municipios (efecto cake-slice) */
+@media (max-width: 768px) {
+  .navbar {
+    backdrop-filter: none;
+    background: rgba(255, 253, 247, 0.98);
+  }
+  .hero-stat-pill,
+  .btn-outline-light {
+    backdrop-filter: none;
+  }
+  .hero-stat-pill {
+    background: rgba(255, 255, 255, 0.92);
+  }
+  .hero-floating-tag {
+    animation: none;
+  }
+}
+
+/* Rebanadas de municipios (efecto cake-slice optimizado para iOS Safari) */
 .cake-muni-slice {
   cursor: pointer;
   transform-box: fill-box;
   transform-origin: center;
-  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
-    filter 300ms cubic-bezier(0.22, 1, 0.36, 1),
-    fill 200ms ease;
+  will-change: transform;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .cake-muni-slice.is-lifted {
   transform: translateY(-10px) scale(1.04);
-  filter: var(--map-slice-shadow);
+}
+
+@media (hover: hover) {
+  .cake-muni-slice.is-lifted {
+    filter: var(--map-slice-shadow);
+  }
 }
 
 .cake-muni-path {
@@ -1222,124 +1243,112 @@ a {
   }
 }
 
-/* Carrusel horizontal sincronizado con scroll-snap debajo del mapa */
-.locality-carousel-wrap {
-  margin-bottom: 0.9rem;
+/* Panel de 3 selectores clásicos por estado / región (reemplaza carrusel y tarjetas múltiples) */
+.regional-selectors-panel {
+  background: #fff;
+  border: 2px solid var(--color-border-strong);
+  border-radius: var(--radius-xl);
+  padding: clamp(1.15rem, 2.5vw, 1.55rem);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
   min-width: 0;
   max-width: 100%;
 }
 
-.locality-carousel-label {
-  font-size: 0.76rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+.regional-selectors-header h3 {
+  font-family: var(--font-display);
+  font-size: 1.24rem;
+  margin: 0 0 0.25rem;
+  color: var(--color-text-main);
+}
+
+.regional-selectors-header p {
+  margin: 0;
+  font-size: 0.86rem;
   color: var(--color-text-muted);
-  margin: 0 0 0.45rem;
 }
 
-.locality-carousel {
+.regional-select-group {
   display: flex;
-  align-items: stretch;
-  gap: 0.5rem;
-  width: 100%;
-  max-width: 100%;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  -webkit-overflow-scrolling: touch;
-  padding: 0.2rem 0.1rem 0.55rem;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 107, 0, 0.35) transparent;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.9rem 1rem;
+  border-radius: var(--radius-md);
+  background: #FFFDF7;
+  border: 1.5px solid var(--color-border);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
-.locality-carousel::-webkit-scrollbar {
-  height: 5px;
-}
-
-.locality-carousel::-webkit-scrollbar-thumb {
-  background: rgba(255, 107, 0, 0.35);
-  border-radius: 99px;
-}
-
-.locality-chip {
-  scroll-snap-align: center;
-  flex: 0 0 auto;
-  border: 1.5px solid var(--color-border-strong);
-  background: var(--map-carousel-bg);
-  color: var(--color-text-main);
-  border-radius: var(--radius-pill);
-  padding: 0.52rem 0.92rem;
-  font-size: 0.83rem;
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.38rem;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: transform var(--transition-fast), background var(--transition-fast),
-    border-color var(--transition-fast), color var(--transition-fast),
-    box-shadow var(--transition-fast);
-}
-
-.locality-chip:hover {
+.regional-select-group.is-active {
   border-color: var(--color-primary-orange);
-  color: var(--color-accent-orange);
-  transform: translateY(-1px);
+  background: #FFF8EB;
+  box-shadow: 0 6px 16px rgba(255, 107, 0, 0.1);
 }
 
-.locality-chip.active {
-  background: var(--map-carousel-chip-active);
-  border-color: transparent;
-  color: #fff;
-  box-shadow: 0 6px 16px rgba(232, 78, 15, 0.28);
+.regional-select-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
 }
 
-.locality-chip-state {
-  font-size: 0.68rem;
+.regional-select-label {
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--color-text-main);
+}
+
+.regional-select-badge {
+  font-size: 0.7rem;
   font-weight: 800;
   text-transform: uppercase;
-  opacity: 0.72;
-}
-
-.locality-chip.active .locality-chip-state {
-  opacity: 0.92;
-}
-
-/* Chips interactivos en las tarjetas de cobertura/rutas (solo ubicaciones) */
-.route-locality-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.42rem;
-  margin-top: 0.6rem;
-}
-
-.route-locality-btn {
-  border: 1.5px solid var(--color-border-strong);
-  background: #FFFDF7;
-  color: var(--color-text-main);
-  font-size: 0.8rem;
-  font-weight: 700;
-  padding: 0.34rem 0.72rem;
-  border-radius: var(--radius-pill);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.32rem;
-  transition: all var(--transition-fast);
-}
-
-.route-locality-btn:hover {
-  border-color: var(--color-primary-orange);
-  background: var(--color-bg-warm);
+  letter-spacing: 0.04em;
   color: var(--color-accent-orange);
-  transform: translateY(-1px);
+  background: rgba(255, 199, 0, 0.24);
+  padding: 0.16rem 0.55rem;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
 }
 
-.route-locality-btn.active {
-  background: var(--map-carousel-chip-active);
-  border-color: transparent;
-  color: #fff;
-  box-shadow: 0 4px 12px rgba(232, 78, 15, 0.25);
+.regional-select-input {
+  width: 100%;
+  padding: 0.72rem 0.9rem;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--color-border-strong);
+  background-color: #fff;
+  color: var(--color-text-main);
+  font-size: 0.94rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.regional-select-input:focus {
+  outline: none;
+  border-color: var(--color-primary-orange);
+  box-shadow: 0 0 0 3px rgba(255, 107, 0, 0.16);
+}
+
+.regional-whatsapp-box {
+  background: linear-gradient(135deg, #FFF8E6 0%, #FFEBC6 100%);
+  border: 1.5px solid rgba(255, 107, 0, 0.35);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.1rem;
+}
+
+.regional-whatsapp-box h4 {
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  margin: 0 0 0.3rem;
+}
+
+.regional-whatsapp-box p {
+  margin: 0 0 0.8rem;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
 }
 
 .map-tooltip-state {

@@ -1,5 +1,15 @@
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { storage, isFirebaseConfigured } from '../config/firebase';
+import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import {
+  app,
+  firebaseConfig,
+  isFirebaseConfigured,
+  isValidFirebaseValue,
+} from '../config/firebase';
+
+const storage =
+  isFirebaseConfigured && app && isValidFirebaseValue(firebaseConfig.storageBucket)
+    ? getStorage(app)
+    : null;
 
 const MAX_ORIGINAL_MB = 15;
 const MAX_DIMENSION = 1000;

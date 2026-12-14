@@ -1,9 +1,12 @@
 import {
+  getAuth,
   signInWithEmailAndPassword,
   signOut,
   onAuthStateChanged,
 } from 'firebase/auth';
-import { auth, isFirebaseConfigured } from '../config/firebase';
+import { app, isFirebaseConfigured } from '../config/firebase';
+
+const auth = isFirebaseConfigured && app ? getAuth(app) : null;
 
 const INTERNAL_DOMAIN = 'tostyarandas.local';
 const LOCAL_SESSION_KEY = 'tostyarandas_local_admin_session';

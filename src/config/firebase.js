@@ -1,7 +1,5 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
-import { getStorage } from 'firebase/storage';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY?.trim() || '',
@@ -14,34 +12,28 @@ const firebaseConfig = {
 
 const PLACEHOLDER_MARKERS = ['tu_', 'tu-proyecto', 'your_', '000000000000'];
 
-function isValidValue(val) {
+export function isValidFirebaseValue(val) {
   if (!val) return false;
   return !PLACEHOLDER_MARKERS.some((marker) => val.toLowerCase().includes(marker));
 }
 
 export const isFirebaseConfigured = Boolean(
-  isValidValue(firebaseConfig.apiKey) &&
-    isValidValue(firebaseConfig.authDomain) &&
-    isValidValue(firebaseConfig.projectId) &&
-    isValidValue(firebaseConfig.appId)
+  isValidFirebaseValue(firebaseConfig.apiKey) &&
+    isValidFirebaseValue(firebaseConfig.authDomain) &&
+    isValidFirebaseValue(firebaseConfig.projectId) &&
+    isValidFirebaseValue(firebaseConfig.appId)
 );
 
 let app = null;
-let auth = null;
 let db = null;
-let storage = null;
 
 if (isFirebaseConfigured) {
   try {
     app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-    auth = getAuth(app);
     db = getFirestore(app);
-    if (isValidValue(firebaseConfig.storageBucket)) {
-      storage = getStorage(app);
-    }
   } catch (error) {
     console.warn('[TostyArandas] Error al inicializar Firebase, usando modo local:', error);
   }
 }
 
-export { app, auth, db, storage, firebaseConfig };
+export { app, db, firebaseConfig };
