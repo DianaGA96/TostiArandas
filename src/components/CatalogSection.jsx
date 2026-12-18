@@ -60,7 +60,13 @@ export default function CatalogSection({ products, onOrderProduct }) {
               border: '1.5px dashed var(--color-border-strong)',
             }}
           >
-            <ShoppingBag size={36} color="var(--color-primary-orange)" style={{ margin: '0 auto 0.75rem' }} />
+            <img
+              src="/images/logo-variants/mascot-outline-orange.png"
+              alt="TostyArandas"
+              width="92"
+              height="78"
+              style={{ margin: '0 auto 0.85rem', opacity: 0.9 }}
+            />
             <p style={{ fontWeight: 700, margin: '0 0 0.35rem' }}>
               No hay productos registrados en esta categoría por el momento.
             </p>
@@ -89,7 +95,21 @@ export default function CatalogSection({ products, onOrderProduct }) {
                         e.currentTarget.src = '/images/papas-clasicas.jpg';
                       }}
                     />
-                    {product.tag && <span className="product-badge">{product.tag}</span>}
+                    {product.tag && (
+                      <span className="product-badge">
+                        <img
+                          src="/images/logo-variants/mascot-solid-yellow.png"
+                          alt=""
+                          aria-hidden="true"
+                          className="product-badge-mascot"
+                          width="18"
+                          height="15"
+                          loading="lazy"
+                          decoding="async"
+                        />
+                        <span>{product.tag}</span>
+                      </span>
+                    )}
                     {product.showPrice && retailFormatted && (
                       <span className="product-price-chip">{retailFormatted}</span>
                     )}

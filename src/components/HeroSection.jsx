@@ -1,7 +1,12 @@
 import React from 'react';
 import { Phone, MessageCircle, Sparkles, Flame, Truck, ArrowDown } from 'lucide-react';
 
-export default function HeroSection({ settings, onOpenOrderModal }) {
+export default function HeroSection({
+  settings,
+  isDraftMode = false,
+  onDraftAction,
+  onOpenOrderModal,
+}) {
   const telHref = `tel:+${settings.phoneRaw || '523481046705'}`;
 
   return (
@@ -21,7 +26,7 @@ export default function HeroSection({ settings, onOpenOrderModal }) {
 
           <p className="hero-subtitle">
             Frituras y botanas recién hechas en <strong>Arandas, Jalisco</strong>. Papas caseras,
-            chicharrones de harina, churritos picositos y paquetes de mayoreo listos para tu reunión,
+            chicharrones de harina y más. Paquetes de mayoreo listos para tu reunión,
             boda o XV años en Arandas, Tepatitlán y rancherías.
           </p>
 
@@ -40,7 +45,16 @@ export default function HeroSection({ settings, onOpenOrderModal }) {
               <ArrowDown size={18} />
             </a>
 
-            <a href={telHref} className="btn btn-call btn-lg">
+            <a
+              href={telHref}
+              className="btn btn-call btn-lg"
+              onClick={(e) => {
+                if (isDraftMode) {
+                  e.preventDefault();
+                  onDraftAction?.('call');
+                }
+              }}
+            >
               <Phone size={18} />
               <span>{settings.phoneDisplay || '348 104 6705'}</span>
             </a>
@@ -67,7 +81,7 @@ export default function HeroSection({ settings, onOpenOrderModal }) {
             <img
               src="/images/hero-snacks.jpg"
               alt="Frituras y botanas artesanales TostyArandas: papas caseras, chicharrones de harina y churritos con chile y limón"
-              width="960"
+              width="1152"
               height="864"
               decoding="async"
             />
@@ -82,6 +96,15 @@ export default function HeroSection({ settings, onOpenOrderModal }) {
             <Truck size={18} color="#FFC700" />
             <span>Entrega directa a salones</span>
           </div>
+
+          <img
+            src="/images/logo-variants/mascot-nav.png"
+            alt="Mascota oficial de TostyArandas"
+            className="hero-mascot-companion"
+            width="132"
+            height="112"
+            decoding="async"
+          />
         </div>
       </div>
 

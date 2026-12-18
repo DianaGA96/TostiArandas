@@ -155,6 +155,13 @@ El proyecto ya incluye [`netlify.toml`](./netlify.toml) y [`public/_redirects`](
    npx netlify-cli deploy --prod --dir=dist
    ```
 
+### Modo Borrador Visual para Revisión con Cliente (`VITE_DRAFT_MODE=true`)
+Para entregar una primera versión visual en Netlify enfocada en estructura, colores y navegación sin disparar llamadas, WhatsApp reales ni `/admin`:
+1. En **Netlify → Site configuration → Environment variables**, agrega `VITE_DRAFT_MODE=true` y haz un nuevo deploy (**Clear cache and deploy site**).
+2. La app mostrará automáticamente un banner superior descartable (*Borrador Visual v1*), añadirá `<meta name="robots" content="noindex, nofollow">` e interceptará botones de salida (llamadas, envío por WhatsApp, redes sociales y `/admin`) con un aviso amigable en español, manteniendo activa toda la navegación, pestañas del catálogo y el mapa 2.5D.
+3. También puedes probarlo localmente sin tocar `.env` abriendo `http://localhost:5173/?draft=1`.
+4. Cuando la cliente apruebe el diseño, cambia `VITE_DRAFT_MODE=false` (o elimina la variable) y vuelve a desplegar para activar el sitio completo en producción.
+
 ---
 
 ## Personalización Rápida de Diseño (`src/styles/theme.css`)

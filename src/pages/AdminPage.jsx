@@ -400,7 +400,15 @@ export default function AdminPage({ onNavigateHome }) {
   if (!authReady) {
     return (
       <div className="admin-login-page">
-        <p style={{ fontWeight: 700 }}>Cargando panel de administración...</p>
+        <div className="branded-loader">
+          <img
+            src="/images/logo-variants/mascot-outline-orange.png"
+            alt="TostyArandas"
+            width="84"
+            height="71"
+          />
+          <p>Cargando panel de administración...</p>
+        </div>
       </div>
     );
   }
@@ -414,10 +422,15 @@ export default function AdminPage({ onNavigateHome }) {
         <div className="admin-login-card">
           <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
             <div
-              className="brand-mark"
-              style={{ margin: '0 auto 0.85rem', width: '56px', height: '56px' }}
+              className="brand-mark brand-mark-mascot"
+              style={{ margin: '0 auto 0.85rem', width: '74px', height: '74px' }}
             >
-              <Lock size={26} color="#1E1915" />
+              <img
+                src="/images/logo-variants/mascot-nav.png"
+                alt="TostyArandas"
+                width="68"
+                height="58"
+              />
             </div>
             <h1
               style={{
@@ -1488,6 +1501,63 @@ export default function AdminPage({ onNavigateHome }) {
                 </button>
               </div>
             </form>
+
+            {/* Kit descargable de logos para impresión, etiquetas, sellos y redes */}
+            <hr
+              style={{
+                border: 'none',
+                borderTop: '1.5px solid var(--color-border)',
+                margin: '1.75rem 0 1.4rem',
+              }}
+            />
+            <h3 style={{ fontFamily: 'var(--font-display)', margin: '0 0 0.25rem' }}>
+              Kit de Logos TostyArandas (Etiquetas, Sellos e Impresión)
+            </h3>
+            <p style={{ margin: '0 0 1rem', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
+              Descarga las versiones transparentes, sólidas y de contorno listas para bolsas kraft,
+              stickers térmicos, mandiles y tarjetas de salones de fiestas.
+            </p>
+            <div className="logo-kit-grid">
+              {[
+                {
+                  title: 'Personaje a Color',
+                  desc: 'PNG transparente (redes, web y stickers)',
+                  href: '/images/logo-transparent.png',
+                  bg: '#FFFDF7',
+                },
+                {
+                  title: 'Silueta Sólida Oscura',
+                  desc: 'Sellos de goma y etiquetas kraft',
+                  href: '/images/logo-variants/mascot-solid-dark.png',
+                  bg: '#FFF6E0',
+                },
+                {
+                  title: 'Contorno Oscuro',
+                  desc: 'Impresión térmica y diseño minimalista',
+                  href: '/images/logo-variants/mascot-outline-dark.png',
+                  bg: '#FFC700',
+                },
+                {
+                  title: 'Contorno Blanco',
+                  desc: 'Fondos oscuros, mandiles y banners',
+                  href: '/images/logo-variants/mascot-outline-white.png',
+                  bg: '#1E1915',
+                },
+              ].map((asset) => (
+                <a
+                  key={asset.href}
+                  href={asset.href}
+                  download
+                  className="logo-kit-card"
+                >
+                  <div className="logo-kit-thumb" style={{ background: asset.bg }}>
+                    <img src={asset.href} alt={asset.title} loading="lazy" />
+                  </div>
+                  <div className="logo-kit-title">{asset.title}</div>
+                  <div className="logo-kit-desc">{asset.desc}</div>
+                </a>
+              ))}
+            </div>
           </div>
         )}
       </main>

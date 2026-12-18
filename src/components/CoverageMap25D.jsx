@@ -336,7 +336,7 @@ export default function CoverageMap25D({
       <div className="coverage-map-header">
         <div>
           <h3 className="coverage-map-title">
-            Mapa Interactivo 2.5D — Jalisco, Guanajuato y Michoacán
+            Mapa de cobertura — Jalisco, Guanajuato y Michoacán
           </h3>
           <p className="coverage-map-sub">
             Toca un estado para acercar o selecciona un municipio y comunidad en el mapa o en los
@@ -526,7 +526,7 @@ export default function CoverageMap25D({
             </g>
           )}
 
-          {/* 4. MARCADORES DE SUB-LOCALIDADES / RANCHERÍAS + SEDE ARANDAS */}
+          {/* 4. MARCADORES DE SUB-LOCALIDADES / RANCHERÍAS + PIN MASCOTA BASE ARANDAS */}
           <g className="localities-pins-layer">
             {muniById.get('jal-arandas')?.covered && (
               <g
@@ -538,16 +538,18 @@ export default function CoverageMap25D({
                 <circle
                   cx={muniById.get('jal-arandas').center.x}
                   cy={muniById.get('jal-arandas').center.y}
-                  r={isZoomed ? 4.4 : 5.8}
+                  r={isZoomed ? 11.5 : 15}
                   fill="#1E1915"
                   stroke="#FFC700"
-                  strokeWidth="2"
+                  strokeWidth="2.4"
                 />
-                <circle
-                  cx={muniById.get('jal-arandas').center.x}
-                  cy={muniById.get('jal-arandas').center.y}
-                  r={isZoomed ? 1.8 : 2.3}
-                  fill="#FFC700"
+                <image
+                  href="/images/logo-variants/mascot-nav.png"
+                  x={muniById.get('jal-arandas').center.x - (isZoomed ? 9.5 : 12.5)}
+                  y={muniById.get('jal-arandas').center.y - (isZoomed ? 8.2 : 10.8)}
+                  width={isZoomed ? 19 : 25}
+                  height={isZoomed ? 16.2 : 21.3}
+                  preserveAspectRatio="xMidYMid meet"
                 />
               </g>
             )}

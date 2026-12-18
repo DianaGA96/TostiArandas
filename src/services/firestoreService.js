@@ -20,11 +20,39 @@ import { COMPILED_MUNICIPALITIES } from '../data/compiledStatesMap';
 
 const STORAGE_KEYS = {
   products: 'tostyarandas_local_products_v1',
+  productsSeedSignature: 'tostyarandas_local_products_seed_sig_v1',
   venues: 'tostyarandas_local_venues_v1',
   routes: 'tostyarandas_local_routes_v2',
   coverage: 'tostyarandas_local_coverage_v1',
   settings: 'tostyarandas_local_settings_v1',
 };
+
+const CURRENT_PRODUCTS_SEED_SIG = JSON.stringify(
+  MOCK_PRODUCTS.map((p) => [p.id, p.name, p.category, p.weight, p.price, p.wholesalePrice, p.imageUrl])
+);
+
+function readLocalProducts() {
+  try {
+    const savedSig = localStorage.getItem(STORAGE_KEYS.productsSeedSignature);
+    if (savedSig !== CURRENT_PRODUCTS_SEED_SIG) {
+      localStorage.removeItem(STORAGE_KEYS.products);
+      localStorage.setItem(STORAGE_KEYS.productsSeedSignature, CURRENT_PRODUCTS_SEED_SIG);
+      return MOCK_PRODUCTS;
+    }
+  } catch {
+    return MOCK_PRODUCTS;
+  }
+  return readLocal(STORAGE_KEYS.products, MOCK_PRODUCTS);
+}
+
+function writeLocalProducts(data) {
+  try {
+    localStorage.setItem(STORAGE_KEYS.productsSeedSignature, CURRENT_PRODUCTS_SEED_SIG);
+  } catch {
+    // ignore storage quota errors
+  }
+  writeLocal(STORAGE_KEYS.products, data);
+}
 
 export function buildDefaultCoverageMap() {
   return COMPILED_MUNICIPALITIES.map((m) => ({
@@ -76,7 +104,7 @@ export async function getProducts() {
       return MOCK_PRODUCTS;
     }
   }
-  return readLocal(STORAGE_KEYS.products, MOCK_PRODUCTS);
+  return readLocalProducts();
 }
 
 export async function getAdminProducts() {
@@ -84,7 +112,7 @@ export async function getAdminProducts() {
     const snap = await getDocs(collection(db, 'products'));
     return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
   }
-  return readLocal(STORAGE_KEYS.products, MOCK_PRODUCTS);
+  return readLocalProducts();
 }
 
 export async function saveProduct(product, existingId = null) {
@@ -115,16 +143,16 @@ export async function saveProduct(product, existingId = null) {
     return { id: created.id, ...payload };
   }
 
-  const current = readLocal(STORAGE_KEYS.products, MOCK_PRODUCTS);
+  const current = readLocalProducts();
   if (existingId) {
     const updated = current.map((item) =>
       item.id === existingId ? { ...item, ...payload } : item
     );
-    writeLocal(STORAGE_KEYS.products, updated);
+    writeLocalProducts(updated);
     return { id: existingId, ...payload };
   }
   const newItem = { id: generateLocalId('prod'), ...payload };
-  writeLocal(STORAGE_KEYS.products, [newItem, ...current]);
+  writeLocalProducts([newItem, ...current]);
   return newItem;
 }
 
@@ -133,11 +161,8 @@ export async function deleteProduct(productId) {
     await deleteDoc(doc(db, 'products', productId));
     return;
   }
-  const current = readLocal(STORAGE_KEYS.products, MOCK_PRODUCTS);
-  writeLocal(
-    STORAGE_KEYS.products,
-    current.filter((item) => item.id !== productId)
-  );
+  const current = readLocalProducts();
+  writeLocalProducts(current.filter((item) => item.id !== productId));
 }
 
 /**
@@ -167,7 +192,7 @@ export async function seedSampleProducts() {
     return inserted;
   }
 
-  const current = readLocal(STORAGE_KEYS.products, []);
+  const current = readLocalProducts();
   const existingNames = new Set(
     current.map((item) => String(item.name || '').trim().toLowerCase())
   );
@@ -175,7 +200,7 @@ export async function seedSampleProducts() {
     (item) => !existingNames.has(item.name.trim().toLowerCase())
   );
   const merged = [...current, ...toAdd];
-  writeLocal(STORAGE_KEYS.products, merged);
+  writeLocalProducts(merged);
   return toAdd.length;
 }
 

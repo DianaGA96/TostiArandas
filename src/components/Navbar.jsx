@@ -9,7 +9,12 @@ const NAV_ITEMS = [
   { label: 'Contacto', href: '#contacto' },
 ];
 
-export default function Navbar({ settings, onOpenOrderModal }) {
+export default function Navbar({
+  settings,
+  isDraftMode = false,
+  onDraftAction,
+  onOpenOrderModal,
+}) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -26,19 +31,14 @@ export default function Navbar({ settings, onOpenOrderModal }) {
       <header className={`navbar ${scrolled ? 'scrolled' : ''}`}>
         <div className="container navbar-inner">
           <a href="#inicio" className="brand-logo" aria-label="TostyArandas Inicio">
-            <span className="brand-mark" aria-hidden="true">
-              <svg width="26" height="26" viewBox="0 0 32 32" fill="none">
-                <path
-                  d="M6 16C6 9.5 11.2 5 17.5 6.2C23.4 7.3 26.8 13.1 25.4 18.8C24 24.4 17.8 27.6 12.1 25.8C8.3 24.6 6 20.6 6 16Z"
-                  fill="#FFFDF7"
-                  stroke="#E84E0F"
-                  strokeWidth="2.2"
-                />
-                <circle cx="13" cy="13" r="1.6" fill="#FF6B00" />
-                <circle cx="19" cy="14" r="1.4" fill="#E84E0F" />
-                <circle cx="16" cy="19.5" r="1.7" fill="#FF6B00" />
-                <circle cx="11.5" cy="18.5" r="1.2" fill="#FBB03B" />
-              </svg>
+            <span className="brand-mark brand-mark-mascot" aria-hidden="true">
+              <img
+                src="/images/logo-variants/mascot-nav.png"
+                alt=""
+                width="44"
+                height="37"
+                decoding="async"
+              />
             </span>
             <span className="brand-text-wrap">
               <span className="brand-name">
@@ -57,7 +57,17 @@ export default function Navbar({ settings, onOpenOrderModal }) {
           </nav>
 
           <div className="nav-actions">
-            <a href={telHref} className="btn btn-call btn-sm" title={`Llamar al ${settings.phoneDisplay}`}>
+            <a
+              href={telHref}
+              className="btn btn-call btn-sm"
+              title={`Llamar al ${settings.phoneDisplay}`}
+              onClick={(e) => {
+                if (isDraftMode) {
+                  e.preventDefault();
+                  onDraftAction?.('call');
+                }
+              }}
+            >
               <Phone size={16} />
               <span>Llamar Ahora</span>
             </a>
@@ -102,7 +112,17 @@ export default function Navbar({ settings, onOpenOrderModal }) {
               </a>
             ))}
             <hr style={{ width: '100%', border: 'none', borderTop: '1px solid var(--color-border)', margin: '0.4rem 0' }} />
-            <a href={telHref} className="btn btn-call btn-block">
+            <a
+              href={telHref}
+              className="btn btn-call btn-block"
+              onClick={(e) => {
+                if (isDraftMode) {
+                  e.preventDefault();
+                  setMobileOpen(false);
+                  onDraftAction?.('call');
+                }
+              }}
+            >
               <Phone size={17} />
               <span>Llamar: {settings.phoneDisplay}</span>
             </a>

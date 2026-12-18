@@ -27,6 +27,8 @@ export default function OrderBuilderModal({
   onClose,
   products,
   settings,
+  isDraftMode = false,
+  onDraftAction,
   initialProduct = null,
   initialOrderType = 'Menudeo',
   initialEventPackage = 'Ninguno',
@@ -148,6 +150,10 @@ export default function OrderBuilderModal({
 
   const handleSendWhatsApp = (e) => {
     e.preventDefault();
+    if (isDraftMode) {
+      onDraftAction?.('whatsapp');
+      return;
+    }
     if (selectedItems.length === 0 && eventPackage === 'Ninguno') {
       setValidationError('Agrega al menos un producto o selecciona un tamaño de paquete para evento.');
       return;
@@ -175,9 +181,19 @@ export default function OrderBuilderModal({
     >
       <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <div>
-            <h3 id="order-modal-title">Armar Pedido / Cotización</h3>
-            <p>Envía tu resumen estructurado directo al WhatsApp de TostyArandas</p>
+          <div className="modal-header-brand">
+            <img
+              src="/images/logo-variants/mascot-nav.png"
+              alt=""
+              aria-hidden="true"
+              className="modal-header-mascot"
+              width="54"
+              height="46"
+            />
+            <div>
+              <h3 id="order-modal-title">Armar Pedido / Cotización</h3>
+              <p>Envía tu resumen estructurado directo al WhatsApp de TostyArandas</p>
+            </div>
           </div>
           <button
             type="button"
@@ -395,7 +411,16 @@ export default function OrderBuilderModal({
           </div>
 
           <div className="modal-footer">
-            <a href={telHref} className="btn btn-call btn-sm">
+            <a
+              href={telHref}
+              className="btn btn-call btn-sm"
+              onClick={(e) => {
+                if (isDraftMode) {
+                  e.preventDefault();
+                  onDraftAction?.('call');
+                }
+              }}
+            >
               <Phone size={16} />
               <span>Prefiero llamar ({settings.phoneDisplay || '348 104 6705'})</span>
             </a>

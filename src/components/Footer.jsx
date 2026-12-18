@@ -1,28 +1,48 @@
 import React from 'react';
 import { Phone, MessageCircle, MapPin, Clock, Lock, Instagram, Facebook, Share2 } from 'lucide-react';
 
-export default function Footer({ settings, onOpenOrderModal, onGoAdmin }) {
+export default function Footer({
+  settings,
+  isDraftMode = false,
+  onDraftAction,
+  onOpenOrderModal,
+  onGoAdmin,
+}) {
   const telHref = `tel:+${settings.phoneRaw || '523481046705'}`;
   const waHref = `https://wa.me/${settings.whatsappNumber || '523481046705'}?text=${encodeURIComponent(
     '¡Hola TostyArandas! Quisiera información sobre sus frituras y paquetes.'
   )}`;
 
+  const guardLink = (kind) => (e) => {
+    if (isDraftMode) {
+      e.preventDefault();
+      onDraftAction?.(kind);
+    }
+  };
+
   return (
     <footer id="contacto" className="site-footer">
-      <div className="container">
+      <img
+        src="/images/logo-variants/mascot-outline-yellow.png"
+        alt=""
+        aria-hidden="true"
+        className="section-watermark footer-watermark"
+        loading="lazy"
+        decoding="async"
+      />
+      <div className="container" style={{ position: 'relative', zIndex: 2 }}>
         <div className="footer-grid">
           <div>
             <div className="brand-logo" style={{ marginBottom: '0.9rem' }}>
-              <span className="brand-mark" aria-hidden="true">
-                <svg width="24" height="24" viewBox="0 0 32 32" fill="none">
-                  <path
-                    d="M6 16C6 9.5 11.2 5 17.5 6.2C23.4 7.3 26.8 13.1 25.4 18.8C24 24.4 17.8 27.6 12.1 25.8C8.3 24.6 6 20.6 6 16Z"
-                    fill="#FFFDF7"
-                    stroke="#E84E0F"
-                    strokeWidth="2.2"
-                  />
-                  <circle cx="15" cy="15" r="2" fill="#FF6B00" />
-                </svg>
+              <span className="brand-mark brand-mark-mascot" aria-hidden="true">
+                <img
+                  src="/images/logo-variants/mascot-nav.png"
+                  alt=""
+                  width="44"
+                  height="37"
+                  loading="lazy"
+                  decoding="async"
+                />
               </span>
               <span className="brand-text-wrap">
                 <span className="brand-name" style={{ color: '#fff' }}>
@@ -38,7 +58,7 @@ export default function Footer({ settings, onOpenOrderModal, onGoAdmin }) {
               salones de fiestas, tiendas y celebraciones familiares.
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
-              <a href={telHref} className="btn btn-primary btn-sm">
+              <a href={telHref} className="btn btn-primary btn-sm" onClick={guardLink('call')}>
                 <Phone size={15} />
                 <span>{settings.phoneDisplay || '348 104 6705'}</span>
               </a>
@@ -70,7 +90,11 @@ export default function Footer({ settings, onOpenOrderModal, onGoAdmin }) {
                 <Phone size={17} />
                 <span>
                   Teléfono y WhatsApp:{' '}
-                  <a href={telHref} style={{ color: 'var(--color-primary-yellow)', fontWeight: 700 }}>
+                  <a
+                    href={telHref}
+                    style={{ color: 'var(--color-primary-yellow)', fontWeight: 700 }}
+                    onClick={guardLink('call')}
+                  >
                     {settings.phoneDisplay || '348 104 6705'}
                   </a>
                 </span>
@@ -100,6 +124,7 @@ export default function Footer({ settings, onOpenOrderModal, onGoAdmin }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 className="social-pill"
+                onClick={guardLink('social')}
               >
                 <Facebook size={14} />
                 Facebook
@@ -109,6 +134,7 @@ export default function Footer({ settings, onOpenOrderModal, onGoAdmin }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 className="social-pill"
+                onClick={guardLink('social')}
               >
                 <Instagram size={14} />
                 Instagram
@@ -118,6 +144,7 @@ export default function Footer({ settings, onOpenOrderModal, onGoAdmin }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 className="social-pill"
+                onClick={guardLink('social')}
               >
                 <Share2 size={14} />
                 TikTok
@@ -127,6 +154,7 @@ export default function Footer({ settings, onOpenOrderModal, onGoAdmin }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 className="social-pill"
+                onClick={guardLink('whatsapp')}
               >
                 <MessageCircle size={14} />
                 WhatsApp
@@ -142,7 +170,11 @@ export default function Footer({ settings, onOpenOrderModal, onGoAdmin }) {
             className="footer-admin-link"
             onClick={(e) => {
               e.preventDefault();
-              onGoAdmin();
+              if (isDraftMode) {
+                onDraftAction?.('admin');
+              } else {
+                onGoAdmin();
+              }
             }}
           >
             <Lock size={14} />
